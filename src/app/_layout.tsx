@@ -1,18 +1,21 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { Stack } from 'expo-router';
+import { SQLiteProvider } from 'expo-sqlite';
+import { migrateDb } from '@/db/database';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
 
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+
+    <SQLiteProvider databaseName="trucking-v3.db" onInit={migrateDb}>
+      <Stack>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="start-day" options={{ title: 'Start Working Day' }} />
+        <Stack.Screen name="settlement" options={{ title: 'Daily Settlement' }} />
+        <Stack.Screen name="add-booking" options={{ title: 'Add Booking' }} />
+        <Stack.Screen name="booking/[id]" options={{ title: 'Booking Details' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="add-expense" options={{ title: 'Add Expense' }} />
+      </Stack>
+    </SQLiteProvider>
   );
 }

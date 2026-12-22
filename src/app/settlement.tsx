@@ -1,0 +1,161 @@
+import { useCallback, useState } from 'react';
+import { ScrollView, View, Text, TextInput } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import AppButton from '@/components/AppButton';
+import ConfirmButton from '@/components/ConfirmButton';
+import SummaryRow from '@/components/SummaryRow';
+import { finalizeWorkingDay, getDayById, getOpenDay } from '@/db/workingDays';
+import { getBookingsForDay } from '@/db/bookings';
+import { getFeeTotalsForDay } from '@/db/bookingFees';
+import { getExpenseTotals } from '@/db/expenses';
+import { calculateSettlement } from '@/logic/settlement';
+import { formatPeso } from '@/logic/money';
+import { Booking, WorkingDay } from '@/types';
+
+const heading = { fontSize: 20, fontWeight: 'bold' as const, marginTop: 16 };
+
+export default function Settlement() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const { dayId } = useLocalSearchParams<{ dayId?: string }>();
+
+  const [day, setDay] = useState<WorkingDay | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [feeTotals, setFeeTotals] = useState<Record<number, number>>({});
+  const [expenses, setExpenses] = useState({ counted: 0, recordOnly: 0 });
+  const [finalOdo, setFinalOdo] = useState('');
+  const [error, setError] = useState('');
+
+  useFocusEffect(
+    useCallback(() => {
+      async function load() {
+        const d = dayId ? await getDayById(db, Number(dayId)) : await getOpenDay(db);
+        setDay(d);
+        if (d) {
+          setBookings(await getBookingsForDay(db, d.id));
+          setFeeTotals(await getFeeTotalsForDay(db, d.id));
+          setExpenses(await getExpenseTotals(db, d.id));
+          if (d.end_odometer !== null) setFinalOdo(String(d.end_odometer));
+        }
+        setLoaded(true);
+      }
+      load();
+    }, [db, dayId])
+  );
+
+  if (!loaded) return null;
+
+  if (!day) {
+    return (
+      <View style={{ flex: 1, padding: 24, backgroundColor: 'white' }}>
+        <Text style={{ fontSize: 18 }}>There is no working day to settle. Start one from the Dashboard.</Text>
+      </View>
+    );
+  }
+
+  const isFinalized = day.status === 'FINALIZED';
+  const odo = Number(finalOdo.replace(/,/g, ''));
+  const odoValid = finalOdo.trim() !== '' && Number.isFinite(odo) && odo >= day.start_odometer;
+  const s = odoValid ? calculateSettlement(day, odo, bookings, feeTotals, expenses) : null;
+  const missingFuelInfo = !day.fuel_price_per_liter || !day.fuel_efficiency_km_per_l;
+
+  async function handleFinalize() {
+    if (!day || !odoValid) return;
+    try {
+      await finalizeWorkingDay(db, day.id, odo);
+      router.replace({ pathname: '/settlement', params: { dayId: day.id } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not finalize the day.');
+    }
+  }
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: 'white' }}
+      contentContainerStyle={{ padding: 24, gap: 8 }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
+        {isFinalized ? 'Finalized settlement' : 'Daily settlement'} · {day.work_date}
+      </Text>
+
+      {missingFuelInfo && (
+        <Text style={{ color: '#dc2626', fontSize: 16 }}>
+          This day has no fuel price or efficiency saved, so fuel cannot be calculated.
+        </Text>
+      )}
+
+      <Text style={heading}>Odometer</Text>
+      <SummaryRow label="Starting odometer" value={`${day.start_odometer} km`} />
+      {isFinalized ? (
+        <SummaryRow label="Final odometer" value={`${day.end_odometer} km`} />
+      ) : (
+        <>
+          <Text style={{ fontSize: 16 }}>Final odometer (km)</Text>
+          <TextInput
+            value={finalOdo}
+            onChangeText={(t) => {
+              setFinalOdo(t);
+              setError('');
+            }}
+            keyboardType="numeric"
+            placeholder={`at least ${day.start_odometer}`}
+            style={{ borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 }}
+          />
+          {finalOdo.trim() !== '' && !odoValid && (
+            <Text style={{ color: '#dc2626', fontSize: 16 }}>
+              Enter a number that is not lower than the starting odometer ({day.start_odometer}).
+            </Text>
+          )}
+        </>
+      )}
+
+      {s && (
+        <>
+          <Text style={heading}>Bookings</Text>
+          <SummaryRow label="Bookings completed" value={String(s.bookingCount)} />
+          <SummaryRow label="Original booking payments" value={formatPeso(s.postedTotal)} />
+          <SummaryRow label="Additional fees" value={formatPeso(s.feesTotal)} />
+          <SummaryRow label="Total customer payments (gross)" value={formatPeso(s.totalCustomerPayments)} bold />
+
+          <Text style={heading}>Before fuel</Text>
+          <SummaryRow label="Fees we paid up front" value={`- ${formatPeso(s.feesTotal)}`} />
+          <SummaryRow label="Lalamove commission" value={`- ${formatPeso(s.commissionTotal)}`} />
+          <SummaryRow label="Earnings before fuel" value={formatPeso(s.earningsBeforeFuel)} bold />
+
+          <Text style={heading}>Fuel (estimated once for the day)</Text>
+          <SummaryRow label="Total distance" value={`${s.distanceKm} km`} />
+          <SummaryRow label="Gasoline price" value={`${formatPeso(s.fuelPricePerLiter)} / L`} />
+          <SummaryRow label="Vehicle efficiency" value={`${s.kmPerLiter} km/L`} />
+          <SummaryRow label="Estimated liters used" value={`${s.liters.toFixed(2)} L`} />
+          <SummaryRow label="Estimated fuel expense" value={`- ${formatPeso(s.fuelExpense)}`} />
+          <SummaryRow label="Net earnings after fuel" value={formatPeso(s.netAfterFuel)} bold />
+
+          <Text style={heading}>Other expenses</Text>
+          <SummaryRow label="Other operating expenses" value={`- ${formatPeso(s.otherExpenses)}`} />
+          <SummaryRow label="Final net earnings" value={formatPeso(s.finalNet)} bold />
+          <SummaryRow label="Gas receipts (record only, not deducted)" value={formatPeso(s.gasReceipts)} muted />
+        </>
+      )}
+
+      {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
+
+      {!isFinalized && (
+        <View style={{ marginTop: 24, gap: 8 }}>
+          {s ? (
+            <ConfirmButton
+              label="Finalize working day"
+              yesLabel="Yes, finalize"
+              confirmText="Finalize this day? Bookings, fees and expenses can no longer be changed."
+              onConfirm={handleFinalize}
+            />
+          ) : (
+            <AppButton label="Finalize working day" onPress={() => {}} disabled />
+          )}
+        </View>
+      )}
+    </ScrollView>
+  );
+}
