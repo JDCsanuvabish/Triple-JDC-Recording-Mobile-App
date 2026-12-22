@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "trucking-recorder",
+    "name": "Trucking Recorder",
     "slug": "trucking-recorder",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.family.truckingrecorder",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -38,6 +39,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b841a4b5-5f10-44fd-9c68-1f5c8b178d9c"
+      }
     }
   }
 }

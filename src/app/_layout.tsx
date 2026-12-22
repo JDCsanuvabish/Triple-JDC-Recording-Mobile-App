@@ -6,7 +6,7 @@ import { migrateDb } from '@/db/database';
 export default function RootLayout() {
   return (
 
-    <SQLiteProvider databaseName="trucking-v3.db" onInit={migrateDb}>
+    <SQLiteProvider databaseName="trucking-records.db" onInit={migrateDb}>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="start-day" options={{ title: 'Start Working Day' }} />
