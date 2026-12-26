@@ -13,33 +13,33 @@ import { dayLabel } from '@/logic/dates';
 import { WorkingDay } from '@/types';
 import { colors, spacing, radius } from '@/theme/colors';
 
-type Today = { bookings: number; distanceKm: number; earningsBeforeFuel: number; expenses: number };
+type Today = { bookings: number; tips: number; earningsBeforeFuel: number; expenses: number };
 
 export default function Dashboard() {
   const db = useSQLiteContext();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [day, setDay] = useState<WorkingDay | null>(null);
-  const [today, setToday] = useState<Today>({ bookings: 0, distanceKm: 0, earningsBeforeFuel: 0, expenses: 0 });
+  const [today, setToday] = useState<Today>({ bookings: 0, tips: 0, earningsBeforeFuel: 0, expenses: 0 });
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     const openDay = await getOpenDay(db);
     setDay(openDay);
     if (!openDay) {
-      setToday({ bookings: 0, distanceKm: 0, earningsBeforeFuel: 0, expenses: 0 });
+      setToday({ bookings: 0, tips: 0, earningsBeforeFuel: 0, expenses: 0 });
       return;
     }
     const bookings = await getBookingsForDay(db, openDay.id);
     const feeTotals = await getFeeTotalsForDay(db, openDay.id);
     const expenses = await getExpenseTotals(db, openDay.id);
-    let distanceKm = 0;
+    let tips = 0;
     let earningsBeforeFuel = 0;
     for (const booking of bookings) {
-      distanceKm += booking.distance_km;
+      tips += booking.tip;
       earningsBeforeFuel += calculateBooking(booking, feeTotals[booking.id] ?? 0).earnings;
     }
-    setToday({ bookings: bookings.length, distanceKm: Math.round(distanceKm * 10) / 10, earningsBeforeFuel, expenses: expenses.counted });
+    setToday({ bookings: bookings.length, tips, earningsBeforeFuel, expenses: expenses.counted });
   }, [db]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -57,7 +57,7 @@ export default function Dashboard() {
         <View style={s.earnings}>
           <Text style={s.label}>EARNINGS BEFORE FUEL</Text>
           <Text style={s.amount}>{formatPeso(today.earningsBeforeFuel)}</Text>
-          <Text style={s.muted}>Based on recorded bookings and fees</Text>
+          <Text style={s.muted}>Based on recorded bookings and tips</Text>
           <View style={s.divider} />
           <View style={s.row}>
             <View><Text style={s.smallLabel}>START ODOMETER</Text><Text style={s.smallValue}>{day.start_odometer.toLocaleString()} km</Text></View>
@@ -67,7 +67,7 @@ export default function Dashboard() {
         <Text style={s.section}>Today's activity</Text>
         <View style={s.grid}>
           <Stat label="Bookings" value={String(today.bookings)} detail="Recorded trips" />
-          <Stat label="Distance" value={today.distanceKm.toLocaleString() + ' km'} detail="Booking distance" />
+          <Stat label="Tips" value={formatPeso(today.tips)} detail="Included in earnings" />
           <Stat label="Expenses" value={formatPeso(today.expenses)} detail="Counted expenses" />
           <Stat label="Fuel" value="Pending" detail="At day settlement" />
         </View>
@@ -81,6 +81,7 @@ export default function Dashboard() {
         <Text style={s.emptyBody}>Record the starting odometer and today's fuel price to begin tracking trips and earnings.</Text>
         <Pressable style={s.primary} onPress={() => router.push('/start-day')}><Text style={s.primaryText}>Start working day</Text></Pressable>
       </View>}
+      <Action label="Check a booking's profit" glyph="₱" onPress={() => router.push('/profit-checker')} />
     </ScrollView>
   );
 }

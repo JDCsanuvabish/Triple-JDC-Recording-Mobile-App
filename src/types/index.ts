@@ -16,7 +16,7 @@ export type Booking = {
   posted_payment: number; // centavos
   pickup_location: string;
   dropoff_location: string;
-  distance_km: number;
+  tip: number; // centavos;
   commission_rate: number;
 };
 

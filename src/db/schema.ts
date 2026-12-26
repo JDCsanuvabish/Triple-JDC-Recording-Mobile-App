@@ -57,3 +57,7 @@ ALTER TABLE settings ADD COLUMN fuel_efficiency_km_per_l REAL;
 ALTER TABLE bookings DROP COLUMN fuel_cost_per_km;
 ALTER TABLE settings DROP COLUMN fuel_cost_per_km;
 `;
+
+export const MIGRATION_V3_SQL = `
+ALTER TABLE bookings ADD COLUMN tip INTEGER NOT NULL DEFAULT 0 CHECK (tip >= 0);
+`;

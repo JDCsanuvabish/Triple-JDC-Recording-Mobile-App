@@ -7,33 +7,30 @@ export type NewBooking = {
   postedPayment: number; // centavos
   pickup: string;
   dropoff: string;
-  distanceKm: number;
+  tip: number; // centavos, 0 if none
+  commissionRate: number; // 0.2 means 20%, ignored for Direct
 };
 
 export async function addBooking(db: SQLiteDatabase, input: NewBooking) {
   const day = await getOpenDay(db);
   if (!day) throw new Error('Start a working day first.');
 
-  const settings = await db.getFirstAsync<{ commission_rate: number }>(
-    'SELECT commission_rate FROM settings WHERE id = 1'
-  );
-  if (!settings) throw new Error('Settings are missing.');
+  const rate = input.source === 'LALAMOVE' ? input.commissionRate : 0;
 
-  const rate = input.source === 'LALAMOVE' ? settings.commission_rate : 0;
 
-  const result = await db.runAsync(
+ const result = await db.runAsync(
     `INSERT INTO bookings
       (working_day_id, booking_date, source, posted_payment, pickup_location,
-       dropoff_location, distance_km, commission_rate)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      dropoff_location, distance_km, commission_rate, tip)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     day.id,
     day.work_date,
     input.source,
     input.postedPayment,
     input.pickup,
     input.dropoff,
-    input.distanceKm,
-    rate
+    rate,
+    input.tip
   );
   return result.lastInsertRowId;
 }
@@ -62,29 +59,19 @@ async function assertBookingEditable(db: SQLiteDatabase, bookingId: number) {
 
 export async function updateBooking(db: SQLiteDatabase, id: number, input: NewBooking) {
   await assertBookingEditable(db, id);
-  const current = await getBookingById(db, id);
-  if (!current) throw new Error('Booking not found.');
-
-  let rate = current.commission_rate;
-  if (current.source !== input.source) {
-    const s = await db.getFirstAsync<{ commission_rate: number }>(
-      'SELECT commission_rate FROM settings WHERE id = 1'
-    );
-    if (!s) throw new Error('Settings are missing.');
-    rate = input.source === 'LALAMOVE' ? s.commission_rate : 0;
-  }
+ const rate = input.source === 'LALAMOVE' ? input.commissionRate : 0;
 
   await db.runAsync(
-    `UPDATE bookings
-     SET source = ?, posted_payment = ?, pickup_location = ?, dropoff_location = ?,
-         distance_km = ?, commission_rate = ?
-     WHERE id = ?`,
+  `UPDATE bookings
+   SET source = ?, posted_payment = ?, pickup_location = ?, dropoff_location = ?,
+       commission_rate = ?, tip = ?
+   WHERE id = ?`,
     input.source,
     input.postedPayment,
     input.pickup,
     input.dropoff,
-    input.distanceKm,
     rate,
+    input.tip,
     id
   );
 }

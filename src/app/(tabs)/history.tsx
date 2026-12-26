@@ -79,6 +79,7 @@ export default function History() {
               <>
                 <Text style={{ fontSize: 16 }}>
                   {s.bookingCount} booking(s) · {s.distanceKm} km
+                  {s.fuelCostPerKm === null ? '' : ` · Gas ${formatPeso(s.fuelCostPerKm)}/km`}
                 </Text>
                 <SummaryRow label="Final net earnings" value={formatPeso(s.finalNet)} bold />
               </>

@@ -13,6 +13,7 @@ export default function RootLayout() {
         <Stack.Screen name="settlement" options={{ title: 'Daily Settlement' }} />
         <Stack.Screen name="add-booking" options={{ title: 'Add Booking' }} />
         <Stack.Screen name="booking/[id]" options={{ title: 'Booking Details' }} />
+        <Stack.Screen name="profit-checker" options={{ title: 'Profitability Checker' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="add-expense" options={{ title: 'Add Expense' }} />
       </Stack>

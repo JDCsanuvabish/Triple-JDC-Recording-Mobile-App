@@ -10,10 +10,11 @@ import { getBookingsForDay } from '@/db/bookings';
 import { getFeeTotalsForDay } from '@/db/bookingFees';
 import { getExpenseTotals } from '@/db/expenses';
 import { calculateSettlement } from '@/logic/settlement';
-import { formatPeso } from '@/logic/money';
+import { formatPeso, pesosToCentavos } from '@/logic/money';
 import { Booking, WorkingDay } from '@/types';
 
 const heading = { fontSize: 20, fontWeight: 'bold' as const, marginTop: 16 };
+const inputStyle = { borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 };
 
 export default function Settlement() {
   const db = useSQLiteContext();
@@ -26,6 +27,7 @@ export default function Settlement() {
   const [feeTotals, setFeeTotals] = useState<Record<number, number>>({});
   const [expenses, setExpenses] = useState({ counted: 0, recordOnly: 0 });
   const [finalOdo, setFinalOdo] = useState('');
+  const [fuelPrice, setFuelPrice] = useState('');
   const [error, setError] = useState('');
 
   useFocusEffect(
@@ -38,6 +40,7 @@ export default function Settlement() {
           setFeeTotals(await getFeeTotalsForDay(db, d.id));
           setExpenses(await getExpenseTotals(db, d.id));
           if (d.end_odometer !== null) setFinalOdo(String(d.end_odometer));
+          if (d.fuel_price_per_liter !== null) setFuelPrice((d.fuel_price_per_liter / 100).toFixed(2));
         }
         setLoaded(true);
       }
@@ -58,13 +61,18 @@ export default function Settlement() {
   const isFinalized = day.status === 'FINALIZED';
   const odo = Number(finalOdo.replace(/,/g, ''));
   const odoValid = finalOdo.trim() !== '' && Number.isFinite(odo) && odo >= day.start_odometer;
-  const s = odoValid ? calculateSettlement(day, odo, bookings, feeTotals, expenses) : null;
-  const missingFuelInfo = !day.fuel_price_per_liter || !day.fuel_efficiency_km_per_l;
+  const price = isFinalized ? day.fuel_price_per_liter : pesosToCentavos(fuelPrice);
+  const priceValid = price !== null && price > 0;
+  const s =
+    odoValid && priceValid
+      ? calculateSettlement({ ...day, fuel_price_per_liter: price }, odo, bookings, feeTotals, expenses)
+      : null;
+  const missingFuelInfo = !day.fuel_efficiency_km_per_l || (isFinalized && !day.fuel_price_per_liter);
 
   async function handleFinalize() {
-    if (!day || !odoValid) return;
+    if (!day || !odoValid || price === null || price <= 0) return;
     try {
-      await finalizeWorkingDay(db, day.id, odo);
+      await finalizeWorkingDay(db, day.id, odo, price);
       router.replace({ pathname: '/settlement', params: { dayId: day.id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not finalize the day.');
@@ -102,12 +110,27 @@ export default function Settlement() {
             }}
             keyboardType="numeric"
             placeholder={`at least ${day.start_odometer}`}
-            style={{ borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 }}
+            style={inputStyle}
           />
           {finalOdo.trim() !== '' && !odoValid && (
             <Text style={{ color: '#dc2626', fontSize: 16 }}>
               Enter a number that is not lower than the starting odometer ({day.start_odometer}).
             </Text>
+          )}
+
+          <Text style={{ fontSize: 16 }}>Gasoline price (₱ per liter)</Text>
+          <TextInput
+            value={fuelPrice}
+            onChangeText={(t) => {
+              setFuelPrice(t);
+              setError('');
+            }}
+            keyboardType="decimal-pad"
+            placeholder="Needed to finalize, e.g. 65.50"
+            style={inputStyle}
+          />
+          {fuelPrice.trim() !== '' && !priceValid && (
+            <Text style={{ color: '#dc2626', fontSize: 16 }}>Enter a price such as 65.50.</Text>
           )}
         </>
       )}
@@ -118,6 +141,7 @@ export default function Settlement() {
           <SummaryRow label="Bookings completed" value={String(s.bookingCount)} />
           <SummaryRow label="Original booking payments" value={formatPeso(s.postedTotal)} />
           <SummaryRow label="Additional fees" value={formatPeso(s.feesTotal)} />
+          <SummaryRow label="Tips" value={formatPeso(s.tipsTotal)} />
           <SummaryRow label="Total customer payments (gross)" value={formatPeso(s.totalCustomerPayments)} bold />
 
           <Text style={heading}>Before fuel</Text>
@@ -131,6 +155,14 @@ export default function Settlement() {
           <SummaryRow label="Vehicle efficiency" value={`${s.kmPerLiter} km/L`} />
           <SummaryRow label="Estimated liters used" value={`${s.liters.toFixed(2)} L`} />
           <SummaryRow label="Estimated fuel expense" value={`- ${formatPeso(s.fuelExpense)}`} />
+          <SummaryRow
+            label="Gas cost per km (estimate)"
+            value={s.fuelCostPerKm === null ? 'No distance' : `${formatPeso(s.fuelCostPerKm)} / km`}
+            bold
+          />
+          {s.receiptCostPerKm !== null && (
+            <SummaryRow label="Gas receipts per km" value={`${formatPeso(s.receiptCostPerKm)} / km`} />
+          )}
           <SummaryRow label="Net earnings after fuel" value={formatPeso(s.netAfterFuel)} bold />
 
           <Text style={heading}>Other expenses</Text>
