@@ -23,16 +23,15 @@ export default function StartDay() {
 
   async function handleStart() {
     const odo = Number(odometer.replace(/,/g, ''));
-    const price = pesosToCentavos(fuelPrice);
-
+    const price = fuelPrice.trim() === '' ? null : pesosToCentavos(fuelPrice);
     if (odometer.trim() === '' || !Number.isFinite(odo) || odo < 0) {
       setError('Enter the starting odometer as a number, such as 125430.');
       return;
     }
-    if (price === null || price <= 0) {
-      setError("Enter today's gasoline price per liter, such as 65.50.");
-      return;
-    }
+    if (fuelPrice.trim() !== '' && (price === null || price <= 0)) {
+        setError('Enter a price such as 65.50, or leave it blank for now.');
+        return;
+      }
     try {
       await startWorkingDay(db, odo, price);
       router.replace('/(tabs)');

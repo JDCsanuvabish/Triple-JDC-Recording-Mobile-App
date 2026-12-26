@@ -64,7 +64,8 @@ export default function Bookings() {
                 {item.pickup_location} → {item.dropoff_location}
               </Text>
               <Text style={{ fontSize: 16 }}>
-                {item.distance_km} km · Fees {formatPeso(fees)} · Total {formatPeso(item.posted_payment + fees)}
+                Commission {formatPeso(calc.commission)} · Fees {formatPeso(fees)} · Tip {formatPeso(item.tip)} · Total{' '}
+                {formatPeso(calc.totalCustomerPayment)}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: 'bold' }}>Earnings before fuel {formatPeso(calc.earnings)}</Text>
             </Pressable>

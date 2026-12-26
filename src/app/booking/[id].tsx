@@ -106,7 +106,7 @@ export default function BookingDetail() {
         Booking #{booking.id} · {booking.source === 'LALAMOVE' ? 'Lalamove' : 'Direct'}
       </Text>
       <Text style={{ fontSize: 16 }}>
-        {booking.pickup_location} → {booking.dropoff_location} ({booking.distance_km} km)
+        {booking.pickup_location} → {booking.dropoff_location}
       </Text>
       <Text style={{ fontSize: 18 }}>Posted payment: {formatPeso(booking.posted_payment)}</Text>
 
@@ -143,9 +143,10 @@ export default function BookingDetail() {
         <Row label="Total customer payment" value={formatPeso(calc.totalCustomerPayment)} />
         <Row label="Fees we paid up front" value={`- ${formatPeso(calc.fees)}`} />
         <Row
-          label={`Commission (${Math.round(booking.commission_rate * 100)}% of posted)`}
+          label={`Commission (${Math.round(booking.commission_rate * 10000) / 100}% of posted)`}
           value={`- ${formatPeso(calc.commission)}`}
         />
+        <Row label="Tip (included above)" value={formatPeso(calc.tip)} />
         <Row label="Booking earnings (before fuel)" value={formatPeso(calc.earnings)} bold />
       </View>
 

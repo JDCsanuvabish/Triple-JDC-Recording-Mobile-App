@@ -17,6 +17,9 @@ export type Settlement = {
   otherExpenses: number;
   gasReceipts: number;
   finalNet: number;
+  tipsTotal: number;
+  fuelCostPerKm: number | null;
+  receiptCostPerKm: number | null;
 };
 
 // All money amounts are in centavos.
@@ -33,9 +36,11 @@ export function calculateSettlement(
   let feesTotal = 0;
   let commissionTotal = 0;
   let earningsBeforeFuel = 0;
+  let tipsTotal = 0;
 
   for (const b of bookings) {
     const c = calculateBooking(b, feeTotals[b.id] ?? 0);
+    tipsTotal+= c.tip;
     postedTotal += c.posted;
     feesTotal += c.fees;
     commissionTotal += c.commission;
@@ -54,7 +59,13 @@ export function calculateSettlement(
     bookingCount: bookings.length,
     postedTotal,
     feesTotal,
-    totalCustomerPayments: postedTotal + feesTotal,
+    tipsTotal,
+    totalCustomerPayments: postedTotal + feesTotal + tipsTotal,
+    fuelCostPerKm: fuel.fuelCostPerKm,
+    receiptCostPerKm:
+  expenses.recordOnly > 0 && fuel.distanceKm > 0
+    ? Math.round(expenses.recordOnly / fuel.distanceKm)
+    : null,
     commissionTotal,
     earningsBeforeFuel,
     distanceKm: fuel.distanceKm,
