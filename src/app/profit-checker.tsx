@@ -36,7 +36,7 @@ export default function ProfitChecker() {
   const db = useSQLiteContext();
   const [source, setSource] = useState<'LALAMOVE' | 'DIRECT'>('LALAMOVE');
   const [form, setForm] = useState({
-    pickup: '', dropoff: '', destination: '', payment: '', commission: '20', toPickupKm: '0',
+    payment: '', commission: '20', toPickupKm: '0',
     tripKm: '', returnKm: '', otherCosts: '0', kmPerLiter: '', price: '', minimum: '0',
   });
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
@@ -103,9 +103,6 @@ export default function ProfitChecker() {
           </Pressable>
         ))}
       </View>
-      <Field label="Pickup point" value={form.pickup} onChange={set('pickup')} />
-      <Field label="Drop-off point" value={form.dropoff} onChange={set('dropoff')} />
-      <Field label="Return destination (where you go after)" value={form.destination} onChange={set('destination')} />
       <Field label="Payment (₱)" value={form.payment} onChange={set('payment')} numeric />
       {source === 'LALAMOVE' && (
         <Field label="Commission (%)" value={form.commission} onChange={set('commission')} numeric />
@@ -123,9 +120,7 @@ export default function ProfitChecker() {
           <Text style={{ fontSize: 22, fontWeight: 'bold', color: VERDICTS[result.verdict].color }}>
             {VERDICTS[result.verdict].text}
           </Text>
-          <Text style={{ fontSize: 16 }}>
-            {form.pickup || 'Pickup'} → {form.dropoff || 'Drop-off'} → {form.destination || 'Return destination'}
-          </Text>
+        
           <SummaryRow label="Total distance" value={`${Math.round(result.totalKm * 10) / 10} km`} />
           <SummaryRow label="Commission" value={`- ${formatPeso(result.commission)}`} />
           <SummaryRow label="Estimated fuel, including return" value={`- ${formatPeso(result.fuelCost)}`} />

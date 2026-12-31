@@ -54,3 +54,20 @@ export async function finalizeWorkingDay(
   dayId
 );
 }
+
+// Permanently removes a finalized day with its bookings, fees and expenses.
+export async function deleteWorkingDay(db: SQLiteDatabase, dayId: number) {
+  const day = await getDayById(db, dayId);
+  if (!day || day.status !== 'FINALIZED') throw new Error('Only finalized days can be deleted here.');
+
+  // Children first, because they reference the rows deleted after them.
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'DELETE FROM booking_fees WHERE booking_id IN (SELECT id FROM bookings WHERE working_day_id = ?)',
+      dayId
+    );
+    await db.runAsync('DELETE FROM bookings WHERE working_day_id = ?', dayId);
+    await db.runAsync('DELETE FROM expenses WHERE working_day_id = ?', dayId);
+    await db.runAsync('DELETE FROM working_days WHERE id = ?', dayId);
+  });
+}

@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+import { ComponentRef, useCallback, useRef, useState } from 'react';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 import { ScrollView, View, Text, TextInput } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -14,7 +16,6 @@ import { formatPeso, pesosToCentavos } from '@/logic/money';
 import { Booking, WorkingDay } from '@/types';
 
 const heading = { fontSize: 20, fontWeight: 'bold' as const, marginTop: 16 };
-const inputStyle = { borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 };
 
 export default function Settlement() {
   const db = useSQLiteContext();
@@ -29,6 +30,7 @@ export default function Settlement() {
   const [finalOdo, setFinalOdo] = useState('');
   const [fuelPrice, setFuelPrice] = useState('');
   const [error, setError] = useState('');
+  const reportRef = useRef<ComponentRef<typeof View>>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -79,12 +81,23 @@ export default function Settlement() {
     }
   }
 
+  async function handleSaveImage() {
+    try {
+      const uri = await captureRef(reportRef, { format: 'png', result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Save or send settlement' });
+    } catch {
+      setError('Could not create the image.');
+    }
+  }
+
   return (
     <ScrollView
       style={{ backgroundColor: 'white' }}
-      contentContainerStyle={{ padding: 24, gap: 8 }}
+      contentContainerStyle={{ paddingBottom: 24 }}
       keyboardShouldPersistTaps="handled"
     >
+      {/* Everything inside this View appears in the PNG. */}
+      <View ref={reportRef} collapsable={false} style={{ padding: 24, gap: 8, backgroundColor: 'white' }}>
       <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
         {isFinalized ? 'Finalized settlement' : 'Daily settlement'} · {day.work_date}
       </Text>
@@ -110,14 +123,13 @@ export default function Settlement() {
             }}
             keyboardType="numeric"
             placeholder={`at least ${day.start_odometer}`}
-            style={inputStyle}
+            style={{ borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 }}
           />
           {finalOdo.trim() !== '' && !odoValid && (
             <Text style={{ color: '#dc2626', fontSize: 16 }}>
               Enter a number that is not lower than the starting odometer ({day.start_odometer}).
             </Text>
           )}
-
           <Text style={{ fontSize: 16 }}>Gasoline price (₱ per liter)</Text>
           <TextInput
             value={fuelPrice}
@@ -127,11 +139,8 @@ export default function Settlement() {
             }}
             keyboardType="decimal-pad"
             placeholder="Needed to finalize, e.g. 65.50"
-            style={inputStyle}
+            style={{ borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 }}
           />
-          {fuelPrice.trim() !== '' && !priceValid && (
-            <Text style={{ color: '#dc2626', fontSize: 16 }}>Enter a price such as 65.50.</Text>
-          )}
         </>
       )}
 
@@ -172,6 +181,11 @@ export default function Settlement() {
         </>
       )}
 
+      </View>
+
+      <View style={{ paddingHorizontal: 24, gap: 8 }}>
+      {isFinalized && s && <AppButton label="Save as PNG" onPress={handleSaveImage} />}
+
       {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
 
       {!isFinalized && (
@@ -188,6 +202,7 @@ export default function Settlement() {
           )}
         </View>
       )}
+      </View>
     </ScrollView>
   );
 }

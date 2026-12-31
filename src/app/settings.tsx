@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
 import { getSettings, setFuelEfficiency } from '@/db/settings';
+import BackupSection from '@/components/BackupSection';
 
 export default function Settings() {
   const db = useSQLiteContext();
@@ -47,6 +48,7 @@ export default function Settings() {
       {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
       {message !== '' && <Text style={{ color: '#15803d', fontSize: 16 }}>{message}</Text>}
       <AppButton label="Save" onPress={handleSave} />
+      <BackupSection />
     </View>
   );
 }
