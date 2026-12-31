@@ -5,6 +5,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
 import { addBooking, getBookingById, updateBooking } from '@/db/bookings';
 import { getSettings } from '@/db/settings';
+import { getOpenDay } from '@/db/workingDays';
+import { percentText, resolveCommission } from '@/logic/calculations';
 import { formatPeso, pesosToCentavos } from '@/logic/money';
 
 const inputStyle = {
@@ -27,28 +29,56 @@ export default function AddBooking() {
   const [dropoff, setDropoff] = useState('');
   const [tip, setTip] = useState('');
   const [commission, setCommission] = useState('20');
+  const [mode, setMode] = useState<'PERCENT' | 'MANUAL'>('PERCENT');
+  const [fee, setFee] = useState('');
+  const [startOdo, setStartOdo] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!isEditing) {
-      getSettings(db).then((s) => setCommission(String(Math.round(s.commission_rate * 10000) / 100)));
-      return;
-    }
-    getBookingById(db, Number(editId)).then((b) => {
+    async function load() {
+      const defaultRate = (await getSettings(db)).commission_rate;
+      setCommission(percentText(defaultRate));
+      if (!isEditing) {
+        // Suggest the latest reading of the day. The driver should check it.
+        const day = await getOpenDay(db);
+        if (!day) return;
+        const row = await db.getFirstAsync<{ last: number | null }>(
+          'SELECT MAX(COALESCE(end_odometer, start_odometer)) AS last FROM bookings WHERE working_day_id = ?',
+          day.id
+        );
+        setStartOdo(String(row?.last ?? day.start_odometer));
+        return;
+      }
+      const b = await getBookingById(db, Number(editId));
       if (!b) return;
       setSource(b.source);
-      // Direct bookings store 0, so keep the 20% default in case the source is switched.
-      if (b.source === 'LALAMOVE') setCommission(String(Math.round(b.commission_rate * 10000) / 100));
+      // Direct bookings store 0, so keep the default in case the source is switched.
+      if (b.source === 'LALAMOVE') {
+        setMode(b.commission_mode);
+        setCommission(percentText(b.commission_rate));
+        setFee((b.commission_fee / 100).toFixed(2));
+      }
+      setStartOdo(b.start_odometer === null ? '' : String(b.start_odometer));
       setPayment((b.posted_payment / 100).toFixed(2));
       setPickup(b.pickup_location);
       setDropoff(b.dropoff_location);
       setTip(b.tip > 0 ? (b.tip / 100).toFixed(2) : '');
-    });
+    }
+    load();
   }, [db, editId, isEditing]);
 
-  const percent = Number(commission);
-  const percentValid = commission.trim() !== '' && percent >= 0 && percent <= 100;
+  // Only the selected mode decides the fee. null means the input is not usable yet.
   const posted = pesosToCentavos(payment);
+  const percent = commission.trim() === '' ? NaN : Number(commission);
+  const manualFee = pesosToCentavos(fee);
+  let preview: { rate: number; fee: number } | null = null;
+  if (posted !== null && posted > 0 && !(mode === 'MANUAL' && manualFee === null)) {
+    try {
+      preview = resolveCommission('LALAMOVE', posted, mode, percent / 100, manualFee ?? 0);
+    } catch {
+      preview = null;
+    }
+  }
 
   async function handleSave() {
     const postedPayment = pesosToCentavos(payment);
@@ -67,8 +97,17 @@ export default function AddBooking() {
       return;
     }
 
-    if (source === 'LALAMOVE' && !percentValid) {
-      setError('Enter a commission from 0 to 100, such as 20.');
+    if (source === 'LALAMOVE' && !preview) {
+      setError(
+        mode === 'PERCENT'
+          ? 'Enter a commission from 0 to 100, such as 20.'
+          : 'Enter the commission fee, from 0 up to the booking amount.'
+      );
+      return;
+    }
+    const startOdometer = Number(startOdo.replace(/,/g, ''));
+    if (startOdo.trim() === '' || !Number.isFinite(startOdometer) || startOdometer < 0) {
+      setError('Enter the starting odometer reading for this booking.');
       return;
     }
 
@@ -78,7 +117,10 @@ export default function AddBooking() {
       pickup: pickup.trim(),
       dropoff: dropoff.trim(),
       tip: tipCentavos,
-      commissionRate: source === 'LALAMOVE' ? percent / 100 : 0,
+      startOdometer,
+      commissionMode: mode,
+      commissionRate: mode === 'PERCENT' ? percent / 100 : 0,
+      commissionFee: mode === 'MANUAL' ? manualFee ?? 0 : 0,
     };
 
     try {
@@ -128,15 +170,37 @@ export default function AddBooking() {
 
       {source === 'LALAMOVE' && (
         <>
-          <Text style={{ fontSize: 18 }}>Commission (%)</Text>
-          <TextInput value={commission} onChangeText={setCommission} keyboardType="decimal-pad" style={inputStyle} />
-          {posted !== null && percentValid && (
+          <Text style={{ fontSize: 18 }}>Commission input</Text>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            {(['PERCENT', 'MANUAL'] as const).map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => setMode(m)}
+                style={{ flex: 1, padding: 12, borderRadius: 8, alignItems: 'center', backgroundColor: mode === m ? '#1d4ed8' : '#e5e7eb' }}
+              >
+                <Text style={{ color: mode === m ? 'white' : 'black', fontSize: 16 }}>
+                  {m === 'PERCENT' ? 'Percentage' : 'Manual fee'}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={{ fontSize: 18 }}>{mode === 'PERCENT' ? 'Commission (%)' : 'Commission fee deducted (₱)'}</Text>
+          <TextInput
+            value={mode === 'PERCENT' ? commission : fee}
+            onChangeText={mode === 'PERCENT' ? setCommission : setFee}
+            keyboardType="decimal-pad"
+            style={inputStyle}
+          />
+          {preview && (
             <Text style={{ fontSize: 16, color: '#6b7280' }}>
-              Commission: {formatPeso(Math.round((posted * percent) / 100))}
+              Fee {formatPeso(preview.fee)} ({percentText(preview.rate)}%) · Remaining {formatPeso((posted ?? 0) - preview.fee)}
             </Text>
           )}
         </>
       )}
+
+      <Text style={{ fontSize: 18 }}>Starting odometer (km)</Text>
+      <TextInput value={startOdo} onChangeText={setStartOdo} keyboardType="decimal-pad" style={inputStyle} />
 
       <Text style={{ fontSize: 18 }}>Pickup location</Text>
       <TextInput value={pickup} onChangeText={setPickup} style={inputStyle} />
@@ -144,8 +208,7 @@ export default function AddBooking() {
       <Text style={{ fontSize: 18 }}>Drop-off location</Text>
       <TextInput value={dropoff} onChangeText={setDropoff} style={inputStyle} />
 
-      <Text style={{ fontSize: 18 }}>Tip (₱, optional)</Text>
-      <TextInput value={tip} onChangeText={setTip} keyboardType="decimal-pad" style={inputStyle} />
+      
 
       {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
 

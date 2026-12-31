@@ -3,6 +3,8 @@ import { ScrollView, View, Text, Pressable } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import SummaryRow from '@/components/SummaryRow';
+import ConfirmButton from '@/components/ConfirmButton';
+import { deleteWorkingDay } from '@/db/workingDays';
 import { getFinalizedSummaries } from '@/db/reports';
 import { DaySummary, groupSummaries } from '@/logic/reports';
 import { formatPeso } from '@/logic/money';
@@ -35,6 +37,11 @@ export default function History() {
       getFinalizedSummaries(db).then(setSummaries);
     }, [db])
   );
+
+  async function handleDelete(dayId: number) {
+    await deleteWorkingDay(db, dayId);
+    setSummaries(await getFinalizedSummaries(db));
+  }
 
   const skipped = summaries.filter((s) => !s.settlement).length;
   const periods = mode === 'day' ? [] : groupSummaries(summaries, mode);
@@ -69,10 +76,10 @@ export default function History() {
 
       {mode === 'day' &&
         summaries.map(({ day, settlement: s }) => (
+          <View key={day.id} style={card}>
           <Pressable
-            key={day.id}
+            style={{ gap: 6 }}
             onPress={() => router.push({ pathname: '/settlement', params: { dayId: day.id } })}
-            style={card}
           >
             <Text style={{ fontSize: 18, fontWeight: 'bold' }}>{dayLabel(day.work_date)}</Text>
             {s ? (
@@ -87,6 +94,12 @@ export default function History() {
               <Text style={{ fontSize: 16, color: '#dc2626' }}>Cannot calculate (no fuel price saved)</Text>
             )}
           </Pressable>
+          <ConfirmButton
+            label="Delete this day"
+            confirmText={`Delete ${dayLabel(day.work_date)}? Its bookings, fees and expenses will be removed permanently.`}
+            onConfirm={() => handleDelete(day.id)}
+          />
+          </View>
         ))}
 
       {mode !== 'day' &&

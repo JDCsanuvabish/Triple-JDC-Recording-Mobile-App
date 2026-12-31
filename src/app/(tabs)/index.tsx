@@ -3,43 +3,46 @@ import { ScrollView, View, Text, StyleSheet, Pressable, RefreshControl } from 'r
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import BookingAnalytics from '@/components/BookingAnalytics';
 import { getOpenDay } from '@/db/workingDays';
 import { getBookingsForDay } from '@/db/bookings';
 import { getFeeTotalsForDay } from '@/db/bookingFees';
 import { getExpenseTotals } from '@/db/expenses';
-import { calculateBooking } from '@/logic/calculations';
+import { bookingFuelUsed, calculateBooking } from '@/logic/calculations';
 import { formatPeso } from '@/logic/money';
 import { dayLabel } from '@/logic/dates';
 import { WorkingDay } from '@/types';
 import { colors, spacing, radius } from '@/theme/colors';
 
-type Today = { bookings: number; tips: number; earningsBeforeFuel: number; expenses: number };
+type Today = { bookings: number; tips: number; fuel: number; earningsBeforeFuel: number; expenses: number };
 
 export default function Dashboard() {
   const db = useSQLiteContext();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [day, setDay] = useState<WorkingDay | null>(null);
-  const [today, setToday] = useState<Today>({ bookings: 0, tips: 0, earningsBeforeFuel: 0, expenses: 0 });
+  const [today, setToday] = useState<Today>({ bookings: 0, tips: 0, fuel: 0, earningsBeforeFuel: 0, expenses: 0 });
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     const openDay = await getOpenDay(db);
     setDay(openDay);
     if (!openDay) {
-      setToday({ bookings: 0, tips: 0, earningsBeforeFuel: 0, expenses: 0 });
+      setToday({ bookings: 0, tips: 0, fuel: 0, earningsBeforeFuel: 0, expenses: 0 });
       return;
     }
     const bookings = await getBookingsForDay(db, openDay.id);
     const feeTotals = await getFeeTotalsForDay(db, openDay.id);
     const expenses = await getExpenseTotals(db, openDay.id);
     let tips = 0;
+    let fuel = 0;
     let earningsBeforeFuel = 0;
     for (const booking of bookings) {
       tips += booking.tip;
+      fuel += bookingFuelUsed(booking) ?? 0;
       earningsBeforeFuel += calculateBooking(booking, feeTotals[booking.id] ?? 0).earnings;
     }
-    setToday({ bookings: bookings.length, tips, earningsBeforeFuel, expenses: expenses.counted });
+    setToday({ bookings: bookings.length, tips, fuel, earningsBeforeFuel, expenses: expenses.counted });
   }, [db]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -69,18 +72,19 @@ export default function Dashboard() {
           <Stat label="Bookings" value={String(today.bookings)} detail="Recorded trips" />
           <Stat label="Tips" value={formatPeso(today.tips)} detail="Included in earnings" />
           <Stat label="Expenses" value={formatPeso(today.expenses)} detail="Counted expenses" />
-          <Stat label="Fuel" value="Pending" detail="At day settlement" />
+          <Stat label="Booking fuel" value={formatPeso(today.fuel)} detail="Completed trips" />
         </View>
         <Text style={s.section}>Quick actions</Text>
         <Action label="Add booking" glyph="＋" onPress={() => router.push('/add-booking')} />
         <Action label="Add expense" glyph="−" onPress={() => router.push('/add-expense')} />
         <Action label="Daily settlement" glyph="▣" primary onPress={() => router.push('/settlement')} />
-        <Text style={s.footnote}>Fuel cost is calculated at the end of the day using the final odometer reading.</Text>
+        <Text style={s.footnote}>Each booking carries its own fuel. Driving outside bookings is estimated at day settlement.</Text>
       </> : <View style={s.empty}>
         <Text style={s.emptyIcon}>↗</Text><Text style={s.emptyTitle}>Ready for a new working day?</Text>
         <Text style={s.emptyBody}>Record the starting odometer and today's fuel price to begin tracking trips and earnings.</Text>
         <Pressable style={s.primary} onPress={() => router.push('/start-day')}><Text style={s.primaryText}>Start working day</Text></Pressable>
       </View>}
+      <BookingAnalytics />
       <Action label="Check a booking's profit" glyph="₱" onPress={() => router.push('/profit-checker')} />
     </ScrollView>
   );

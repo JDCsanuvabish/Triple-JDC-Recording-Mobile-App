@@ -8,7 +8,7 @@ import { getBookingsForDay } from '@/db/bookings';
 import { getFeeTotalsForDay } from '@/db/bookingFees';
 import { formatPeso } from '@/logic/money';
 import { Booking, WorkingDay } from '@/types';
-import { calculateBooking } from '@/logic/calculations';
+import { bookingNet, calculateBooking } from '@/logic/calculations';
 
 export default function Bookings() {
   const db = useSQLiteContext();
@@ -64,10 +64,16 @@ export default function Bookings() {
                 {item.pickup_location} → {item.dropoff_location}
               </Text>
               <Text style={{ fontSize: 16 }}>
-                Commission {formatPeso(calc.commission)} · Fees {formatPeso(fees)} · Tip {formatPeso(item.tip)} · Total{' '}
-                {formatPeso(calc.totalCustomerPayment)}
+                Commission {formatPeso(calc.commission)} · Fees {formatPeso(fees)} · Tip {formatPeso(item.tip)} · Total {formatPeso(calc.totalCustomerPayment)}
               </Text>
               <Text style={{ fontSize: 16, fontWeight: 'bold' }}>Earnings before fuel {formatPeso(calc.earnings)}</Text>
+              <Text style={{ fontSize: 16, color: item.end_odometer === null ? '#b45309' : '#15803d' }}>
+                {item.end_odometer !== null
+                  ? `Completed · ${item.distance_km} km · Net after fuel ${formatPeso(bookingNet(item) ?? 0)}`
+                  : item.start_odometer === null
+                    ? 'No odometer data'
+                    : 'In progress · tap to enter the ending odometer'}
+              </Text>
             </Pressable>
           );
         }}

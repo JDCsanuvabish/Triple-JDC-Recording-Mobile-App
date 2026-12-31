@@ -3,7 +3,9 @@ import { ScrollView, View, Text, TextInput, Pressable } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
+import Collapsible from '@/components/Collapsible';
 import ConfirmButton from '@/components/ConfirmButton';
+import TripSection from '@/components/TripSection';
 import { deleteBooking, getBookingById } from '@/db/bookings';
 import { addFee, deleteFee, getFeesForBooking } from '@/db/bookingFees';
 import { getOpenDay } from '@/db/workingDays';
@@ -110,7 +112,7 @@ export default function BookingDetail() {
       </Text>
       <Text style={{ fontSize: 18 }}>Posted payment: {formatPeso(booking.posted_payment)}</Text>
 
-      <Text style={{ fontSize: 20, fontWeight: 'bold', marginTop: 12 }}>Additional fees</Text>
+      <Collapsible title="Additional fees" summary={formatPeso(feesTotal)}>
       {fees.length === 0 && <Text style={{ fontSize: 16 }}>No fees yet.</Text>}
       {fees.map((f) => (
         <View key={f.id}>
@@ -137,8 +139,9 @@ export default function BookingDetail() {
           Total customer payment: {formatPeso(calc.totalCustomerPayment)}
         </Text>
       </View>
+      </Collapsible>
 
-      <Text style={{ fontSize: 20, fontWeight: 'bold', marginTop: 16 }}>Booking earnings</Text>
+      <Collapsible title="Booking earnings" summary={formatPeso(calc.earnings)}>
       <View style={{ gap: 4 }}>
         <Row label="Total customer payment" value={formatPeso(calc.totalCustomerPayment)} />
         <Row label="Fees we paid up front" value={`- ${formatPeso(calc.fees)}`} />
@@ -149,10 +152,13 @@ export default function BookingDetail() {
         <Row label="Tip (included above)" value={formatPeso(calc.tip)} />
         <Row label="Booking earnings (before fuel)" value={formatPeso(calc.earnings)} bold />
       </View>
+      </Collapsible>
+
+      <TripSection booking={booking} editable={editable} onSaved={load} />
 
       {editable && (
         <>
-          <Text style={{ fontSize: 20, fontWeight: 'bold', marginTop: 16 }}>Add a fee</Text>
+          <Collapsible title="Add a fee">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {CATEGORIES.map((c) => (
               <Pressable
@@ -183,6 +189,7 @@ export default function BookingDetail() {
             style={inputStyle}
           />
           <AppButton label="Add Fee" onPress={handleAddFee} />
+          </Collapsible>
 
           <View style={{ marginTop: 24, gap: 8 }}>
             <AppButton

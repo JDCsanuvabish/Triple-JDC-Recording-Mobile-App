@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+import { ComponentRef, useCallback, useRef, useState } from 'react';
+import { captureRef } from 'react-native-view-shot';
+import * as Sharing from 'expo-sharing';
 import { ScrollView, View, Text, TextInput } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -14,7 +16,6 @@ import { formatPeso, pesosToCentavos } from '@/logic/money';
 import { Booking, WorkingDay } from '@/types';
 
 const heading = { fontSize: 20, fontWeight: 'bold' as const, marginTop: 16 };
-const inputStyle = { borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 };
 
 export default function Settlement() {
   const db = useSQLiteContext();
@@ -29,6 +30,7 @@ export default function Settlement() {
   const [finalOdo, setFinalOdo] = useState('');
   const [fuelPrice, setFuelPrice] = useState('');
   const [error, setError] = useState('');
+  const reportRef = useRef<ComponentRef<typeof View>>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -79,12 +81,23 @@ export default function Settlement() {
     }
   }
 
+  async function handleSaveImage() {
+    try {
+      const uri = await captureRef(reportRef, { format: 'png', result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Save or send settlement' });
+    } catch {
+      setError('Could not create the image.');
+    }
+  }
+
   return (
     <ScrollView
       style={{ backgroundColor: 'white' }}
-      contentContainerStyle={{ padding: 24, gap: 8 }}
+      contentContainerStyle={{ paddingBottom: 24 }}
       keyboardShouldPersistTaps="handled"
     >
+      {/* Everything inside this View appears in the PNG. */}
+      <View ref={reportRef} collapsable={false} style={{ padding: 24, gap: 8, backgroundColor: 'white' }}>
       <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
         {isFinalized ? 'Finalized settlement' : 'Daily settlement'} · {day.work_date}
       </Text>
@@ -110,14 +123,13 @@ export default function Settlement() {
             }}
             keyboardType="numeric"
             placeholder={`at least ${day.start_odometer}`}
-            style={inputStyle}
+            style={{ borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 }}
           />
           {finalOdo.trim() !== '' && !odoValid && (
             <Text style={{ color: '#dc2626', fontSize: 16 }}>
               Enter a number that is not lower than the starting odometer ({day.start_odometer}).
             </Text>
           )}
-
           <Text style={{ fontSize: 16 }}>Gasoline price (₱ per liter)</Text>
           <TextInput
             value={fuelPrice}
@@ -127,11 +139,8 @@ export default function Settlement() {
             }}
             keyboardType="decimal-pad"
             placeholder="Needed to finalize, e.g. 65.50"
-            style={inputStyle}
+            style={{ borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 }}
           />
-          {fuelPrice.trim() !== '' && !priceValid && (
-            <Text style={{ color: '#dc2626', fontSize: 16 }}>Enter a price such as 65.50.</Text>
-          )}
         </>
       )}
 
@@ -149,12 +158,14 @@ export default function Settlement() {
           <SummaryRow label="Lalamove commission" value={`- ${formatPeso(s.commissionTotal)}`} />
           <SummaryRow label="Earnings before fuel" value={formatPeso(s.earningsBeforeFuel)} bold />
 
-          <Text style={heading}>Fuel (estimated once for the day)</Text>
+          <Text style={heading}>Fuel</Text>
           <SummaryRow label="Total distance" value={`${s.distanceKm} km`} />
           <SummaryRow label="Gasoline price" value={`${formatPeso(s.fuelPricePerLiter)} / L`} />
           <SummaryRow label="Vehicle efficiency" value={`${s.kmPerLiter} km/L`} />
+          <SummaryRow label="Fuel from bookings" value={formatPeso(s.bookingFuel)} />
+          <SummaryRow label={`Driving outside bookings (${s.unbookedKm} km, est.)`} value={formatPeso(s.unbookedFuel)} />
           <SummaryRow label="Estimated liters used" value={`${s.liters.toFixed(2)} L`} />
-          <SummaryRow label="Estimated fuel expense" value={`- ${formatPeso(s.fuelExpense)}`} />
+          <SummaryRow label="Total fuel expense" value={`- ${formatPeso(s.fuelExpense)}`} />
           <SummaryRow
             label="Gas cost per km (estimate)"
             value={s.fuelCostPerKm === null ? 'No distance' : `${formatPeso(s.fuelCostPerKm)} / km`}
@@ -172,11 +183,29 @@ export default function Settlement() {
         </>
       )}
 
+      </View>
+
+      <View style={{ paddingHorizontal: 24, gap: 8 }}>
+      {isFinalized &&
+        bookings.map((b) => (
+          <AppButton
+            key={b.id}
+            label={`View booking #${b.id}`}
+            onPress={() => router.push({ pathname: '/booking/[id]', params: { id: b.id } })}
+          />
+        ))}
+      {isFinalized && s && <AppButton label="Save as PNG" onPress={handleSaveImage} />}
+
       {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
 
       {!isFinalized && (
         <View style={{ marginTop: 24, gap: 8 }}>
-          {s ? (
+          {s && s.incompleteCount > 0 && (
+            <Text style={{ color: '#dc2626', fontSize: 16 }}>
+              {s.incompleteCount} booking(s) still need an ending odometer before you can finalize.
+            </Text>
+          )}
+          {s && s.incompleteCount === 0 ? (
             <ConfirmButton
               label="Finalize working day"
               yesLabel="Yes, finalize"
@@ -188,6 +217,7 @@ export default function Settlement() {
           )}
         </View>
       )}
+      </View>
     </ScrollView>
   );
 }
