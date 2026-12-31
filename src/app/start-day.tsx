@@ -24,14 +24,15 @@ export default function StartDay() {
   async function handleStart() {
     const odo = Number(odometer.replace(/,/g, ''));
     const price = fuelPrice.trim() === '' ? null : pesosToCentavos(fuelPrice);
+
     if (odometer.trim() === '' || !Number.isFinite(odo) || odo < 0) {
       setError('Enter the starting odometer as a number, such as 125430.');
       return;
     }
     if (fuelPrice.trim() !== '' && (price === null || price <= 0)) {
-        setError('Enter a price such as 65.50, or leave it blank for now.');
-        return;
-      }
+      setError('Enter a price such as 65.50, or leave it blank for now.');
+      return;
+    }
     try {
       await startWorkingDay(db, odo, price);
       router.replace('/(tabs)');
@@ -50,7 +51,7 @@ export default function StartDay() {
         placeholder="e.g. 125430"
         style={inputStyle}
       />
-      <Text style={{ fontSize: 18 }}>Gasoline price today (₱ per liter)</Text>
+      <Text style={{ fontSize: 18 }}>Gasoline price (₱ per liter, optional)</Text>
       <TextInput
         value={fuelPrice}
         onChangeText={setFuelPrice}

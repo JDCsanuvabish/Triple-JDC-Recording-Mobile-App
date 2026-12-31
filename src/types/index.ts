@@ -16,8 +16,19 @@ export type Booking = {
   posted_payment: number; // centavos
   pickup_location: string;
   dropoff_location: string;
-  tip: number; // centavos;
+  tip: number; // centavos
   commission_rate: number;
+  commission_mode: 'PERCENT' | 'MANUAL';
+  commission_fee: number; // centavos, the only amount ever deducted
+  start_odometer: number | null;
+  end_odometer: number | null; // null until the trip is completed
+  distance_km: number;
+  fuel_efficiency_km_per_l: number | null;
+  fuel_price_per_liter: number | null; // centavos
+  fuel_liters: number | null;
+  fuel_expense: number | null; // estimated, centavos
+  fuel_expense_per_km: number | null; // estimated, centavos
+  actual_fuel_expense: number | null; // centavos
 };
 
 export type BookingFee = {

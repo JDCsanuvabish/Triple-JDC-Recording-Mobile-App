@@ -37,7 +37,7 @@ export async function restoreBackup(db: SQLiteDatabase, text: string) {
   if (backup?.app !== APP_ID || !TABLES.every((t) => Array.isArray(backup.tables?.[t]))) {
     throw new Error('That file is not a backup of this app.');
   }
-  if (backup.version !== (await schemaVersion(db))) {
+  if (backup.version !== 3 && backup.version !== (await schemaVersion(db))) {
     throw new Error('This backup was made by a different version of the app.');
   }
   if (backup.tables.settings.length !== 1) throw new Error('The backup file is incomplete.');
@@ -47,11 +47,15 @@ export async function restoreBackup(db: SQLiteDatabase, text: string) {
     for (const table of TABLES) {
       // Only column names that really exist are used to build the query.
       const info = await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`);
-      const columns = info.map((c) => c.name);
-      const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
       for (const row of backup.tables[table]) {
+        // Columns missing from an older backup are left out so their defaults apply.
+        const columns = info.map((c) => c.name).filter((c) => c in row);
+        const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
         await db.runAsync(sql, columns.map((c) => row[c] ?? null));
       }
+    }
+    if (backup.version === 3) {
+      await db.runAsync('UPDATE bookings SET commission_fee = CAST(ROUND(posted_payment * commission_rate) AS INTEGER)');
     }
   });
 }

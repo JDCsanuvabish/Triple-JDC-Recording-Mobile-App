@@ -49,7 +49,9 @@ export default function ProfitChecker() {
         ...f,
         commission: String(Math.round(settings.commission_rate * 10000) / 100),
         kmPerLiter: settings.fuel_efficiency_km_per_l ? String(settings.fuel_efficiency_km_per_l) : '',
-        price: day?.fuel_price_per_liter ? (day.fuel_price_per_liter / 100).toFixed(2) : '',
+        price: day?.fuel_price_per_liter || settings.fuel_price_per_liter
+          ? (((day?.fuel_price_per_liter || settings.fuel_price_per_liter) as number) / 100).toFixed(2)
+          : '',
       }));
     }
     load();
@@ -120,7 +122,6 @@ export default function ProfitChecker() {
           <Text style={{ fontSize: 22, fontWeight: 'bold', color: VERDICTS[result.verdict].color }}>
             {VERDICTS[result.verdict].text}
           </Text>
-        
           <SummaryRow label="Total distance" value={`${Math.round(result.totalKm * 10) / 10} km`} />
           <SummaryRow label="Commission" value={`- ${formatPeso(result.commission)}`} />
           <SummaryRow label="Estimated fuel, including return" value={`- ${formatPeso(result.fuelCost)}`} />

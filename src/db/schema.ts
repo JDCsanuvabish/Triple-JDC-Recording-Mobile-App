@@ -58,6 +58,24 @@ ALTER TABLE bookings DROP COLUMN fuel_cost_per_km;
 ALTER TABLE settings DROP COLUMN fuel_cost_per_km;
 `;
 
+// distance_km stays in the table so old records are not lost; new bookings store 0.
 export const MIGRATION_V3_SQL = `
 ALTER TABLE bookings ADD COLUMN tip INTEGER NOT NULL DEFAULT 0 CHECK (tip >= 0);
+`;
+
+// Per-booking odometer, fuel snapshots and commission fee. Old bookings keep NULL fuel data.
+// bookings.distance_km is only meaningful once end_odometer is set.
+export const MIGRATION_V4_SQL = `
+ALTER TABLE bookings ADD COLUMN start_odometer REAL;
+ALTER TABLE bookings ADD COLUMN end_odometer REAL CHECK (end_odometer IS NULL OR (start_odometer IS NOT NULL AND end_odometer >= start_odometer));
+ALTER TABLE bookings ADD COLUMN fuel_efficiency_km_per_l REAL;
+ALTER TABLE bookings ADD COLUMN fuel_price_per_liter INTEGER;
+ALTER TABLE bookings ADD COLUMN fuel_liters REAL;
+ALTER TABLE bookings ADD COLUMN fuel_expense INTEGER;
+ALTER TABLE bookings ADD COLUMN fuel_expense_per_km INTEGER;
+ALTER TABLE bookings ADD COLUMN actual_fuel_expense INTEGER CHECK (actual_fuel_expense >= 0);
+ALTER TABLE bookings ADD COLUMN commission_mode TEXT NOT NULL DEFAULT 'PERCENT' CHECK (commission_mode IN ('PERCENT', 'MANUAL'));
+ALTER TABLE bookings ADD COLUMN commission_fee INTEGER NOT NULL DEFAULT 0 CHECK (commission_fee >= 0);
+ALTER TABLE settings ADD COLUMN fuel_price_per_liter INTEGER;
+UPDATE bookings SET commission_fee = CAST(ROUND(posted_payment * commission_rate) AS INTEGER);
 `;

@@ -30,7 +30,7 @@ export default function ConfirmButton({ label, confirmText, onConfirm, yesLabel 
           }}
           style={{ flex: 1, padding: 10, borderRadius: 8, alignItems: 'center', backgroundColor: '#dc2626' }}
         >
-          <Text style={{ fontSize: 16, color: 'white' }}>Yes, delete</Text>
+          <Text style={{ fontSize: 16, color: 'white' }}>{yesLabel}</Text>
         </Pressable>
       </View>
     </View>
