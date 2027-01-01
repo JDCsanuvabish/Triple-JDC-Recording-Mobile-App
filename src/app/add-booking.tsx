@@ -1,21 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, TextInput, Pressable, View } from 'react-native';
+import { ScrollView, Text, Pressable, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
+import AppInput from '@/components/AppInput';
+import { colors } from '@/theme/colors';
 import { addBooking, getBookingById, updateBooking } from '@/db/bookings';
 import { getSettings } from '@/db/settings';
 import { getOpenDay } from '@/db/workingDays';
 import { percentText, resolveCommission } from '@/logic/calculations';
 import { formatPeso, pesosToCentavos } from '@/logic/money';
-
-const inputStyle = {
-  borderWidth: 1,
-  borderColor: '#9ca3af',
-  borderRadius: 8,
-  padding: 12,
-  fontSize: 18,
-};
 
 export default function AddBooking() {
   const db = useSQLiteContext();
@@ -138,13 +132,13 @@ export default function AddBooking() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: 'white' }}
+      style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ padding: 24, gap: 12 }}
       keyboardShouldPersistTaps="handled"
     >
-      {isEditing && <Text style={{ fontSize: 20, fontWeight: 'bold' }}>Editing booking #{editId}</Text>}
+      {isEditing && <Text style={{ fontSize: 20, fontWeight: 'bold', color: colors.text }}>Editing booking #{editId}</Text>}
 
-      <Text style={{ fontSize: 18 }}>Booking source</Text>
+      <Text style={{ fontSize: 14, color: colors.textSecondary }}>Booking source</Text>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {(['LALAMOVE', 'DIRECT'] as const).map((s) => (
           <Pressable
@@ -155,62 +149,54 @@ export default function AddBooking() {
               padding: 12,
               borderRadius: 8,
               alignItems: 'center',
-              backgroundColor: source === s ? '#1d4ed8' : '#e5e7eb',
+              backgroundColor: source === s ? '#2563EB' : colors.surface,
             }}
           >
-            <Text style={{ color: source === s ? 'white' : 'black', fontSize: 16 }}>
+            <Text style={{ color: source === s ? colors.white : colors.textSecondary, fontSize: 16 }}>
               {s === 'LALAMOVE' ? 'Lalamove' : 'Direct'}
             </Text>
           </Pressable>
         ))}
       </View>
 
-      <Text style={{ fontSize: 18 }}>Posted payment (₱)</Text>
-      <TextInput value={payment} onChangeText={setPayment} keyboardType="decimal-pad" style={inputStyle} />
+      <AppInput label="Posted payment (₱)" value={payment} onChangeText={setPayment} keyboardType="decimal-pad" />
 
       {source === 'LALAMOVE' && (
         <>
-          <Text style={{ fontSize: 18 }}>Commission input</Text>
+          <Text style={{ fontSize: 14, color: colors.textSecondary }}>Commission input</Text>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             {(['PERCENT', 'MANUAL'] as const).map((m) => (
               <Pressable
                 key={m}
                 onPress={() => setMode(m)}
-                style={{ flex: 1, padding: 12, borderRadius: 8, alignItems: 'center', backgroundColor: mode === m ? '#1d4ed8' : '#e5e7eb' }}
+                style={{ flex: 1, padding: 12, borderRadius: 8, alignItems: 'center', backgroundColor: mode === m ? '#2563EB' : colors.surface }}
               >
-                <Text style={{ color: mode === m ? 'white' : 'black', fontSize: 16 }}>
+                <Text style={{ color: mode === m ? colors.white : colors.textSecondary, fontSize: 16 }}>
                   {m === 'PERCENT' ? 'Percentage' : 'Manual fee'}
                 </Text>
               </Pressable>
             ))}
           </View>
-          <Text style={{ fontSize: 18 }}>{mode === 'PERCENT' ? 'Commission (%)' : 'Commission fee deducted (₱)'}</Text>
-          <TextInput
+          <AppInput
+            label={mode === 'PERCENT' ? 'Commission (%)' : 'Commission fee deducted (₱)'}
             value={mode === 'PERCENT' ? commission : fee}
             onChangeText={mode === 'PERCENT' ? setCommission : setFee}
             keyboardType="decimal-pad"
-            style={inputStyle}
           />
           {preview && (
-            <Text style={{ fontSize: 16, color: '#6b7280' }}>
+            <Text style={{ fontSize: 16, color: colors.textSecondary }}>
               Fee {formatPeso(preview.fee)} ({percentText(preview.rate)}%) · Remaining {formatPeso((posted ?? 0) - preview.fee)}
             </Text>
           )}
         </>
       )}
 
-      <Text style={{ fontSize: 18 }}>Starting odometer (km)</Text>
-      <TextInput value={startOdo} onChangeText={setStartOdo} keyboardType="decimal-pad" style={inputStyle} />
+      <AppInput label="Starting odometer (km)" value={startOdo} onChangeText={setStartOdo} keyboardType="decimal-pad" />
 
-      <Text style={{ fontSize: 18 }}>Pickup location</Text>
-      <TextInput value={pickup} onChangeText={setPickup} style={inputStyle} />
+      <AppInput label="Pickup location" value={pickup} onChangeText={setPickup} />
 
-      <Text style={{ fontSize: 18 }}>Drop-off location</Text>
-      <TextInput value={dropoff} onChangeText={setDropoff} style={inputStyle} />
-
-      
-
-      {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
+      <AppInput label="Drop-off location" value={dropoff} onChangeText={setDropoff} />
+      {error !== '' && <Text style={{ color: colors.danger, fontSize: 16 }}>{error}</Text>}
 
       <AppButton label={isEditing ? 'Save Changes' : 'Save Booking'} onPress={handleSave} />
     </ScrollView>

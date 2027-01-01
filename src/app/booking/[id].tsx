@@ -9,19 +9,25 @@ import TripSection from '@/components/TripSection';
 import { deleteBooking, getBookingById } from '@/db/bookings';
 import { addFee, deleteFee, getFeesForBooking } from '@/db/bookingFees';
 import { getOpenDay } from '@/db/workingDays';
-import { calculateBooking } from '@/logic/calculations';
+import { bookingNet, calculateBooking } from '@/logic/calculations';
 import { formatPeso, pesosToCentavos } from '@/logic/money';
+import { colors } from '@/theme/colors';
 import { Booking, BookingFee } from '@/types';
+import SummaryRow from '@/components/DetailRow';
 
 const CATEGORIES = ['SLEX toll', 'RFID', 'Entry fee', 'Parking', 'Other'];
 
 const inputStyle = {
+  minHeight: 52,
   borderWidth: 1,
-  borderColor: '#9ca3af',
-  borderRadius: 8,
-  padding: 12,
-  fontSize: 18,
+  borderColor: colors.border,
+  borderRadius: 12,
+  backgroundColor: colors.surface,
+  color: colors.text,
+  paddingHorizontal: 16,
+  fontSize: 16,
 };
+const body = { fontSize: 14, color: colors.textSecondary };
 
 export default function BookingDetail() {
   const db = useSQLiteContext();
@@ -89,39 +95,47 @@ export default function BookingDetail() {
 
   if (!booking) {
     return (
-      <View style={{ flex: 1, padding: 24, backgroundColor: 'white' }}>
-        <Text style={{ fontSize: 18 }}>Booking not found.</Text>
+      <View style={{ flex: 1, padding: 24, backgroundColor: colors.background }}>
+        <Text style={body}>Booking not found.</Text>
       </View>
     );
   }
 
   const feesTotal = fees.reduce((sum, f) => sum + f.amount, 0);
   const calc = calculateBooking(booking, feesTotal);
+  const net = bookingNet(booking);
+  const done = booking.end_odometer !== null;
 
   return (
     <ScrollView
-      style={{ backgroundColor: 'white' }}
-      contentContainerStyle={{ padding: 24, gap: 10 }}
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
-        Booking #{booking.id} · {booking.source === 'LALAMOVE' ? 'Lalamove' : 'Direct'}
-      </Text>
-      <Text style={{ fontSize: 16 }}>
-        {booking.pickup_location} → {booking.dropoff_location}
-      </Text>
-      <Text style={{ fontSize: 18 }}>Posted payment: {formatPeso(booking.posted_payment)}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>Booking #{booking.id}</Text>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: done ? colors.success : colors.warning }}>
+          {done ? 'Completed' : 'In progress'}
+        </Text>
+      </View>
+      <View style={{ paddingVertical: 20, gap: 4 }}>
+        <Text style={body}>{net === null ? 'Earnings before fuel' : 'Net after fuel'}</Text>
+        <Text style={{ fontSize: 40, fontWeight: 'bold', color: colors.text }}>{formatPeso(net ?? calc.earnings)}</Text>
+        <Text style={body}>
+          {booking.pickup_location} to {booking.dropoff_location}, {booking.source === 'LALAMOVE' ? 'Lalamove' : 'Direct'}
+        </Text>
+      </View>
 
       <Collapsible title="Additional fees" summary={formatPeso(feesTotal)}>
-      {fees.length === 0 && <Text style={{ fontSize: 16 }}>No fees yet.</Text>}
+      {fees.length === 0 && <Text style={body}>No fees yet.</Text>}
       {fees.map((f) => (
         <View key={f.id}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 16, flex: 1 }}>
+            <Text style={[body, { flex: 1 }]}>
               {f.category}
               {f.description ? ` (${f.description})` : ''}
             </Text>
-            <Text style={{ fontSize: 16 }}>{formatPeso(f.amount)}</Text>
+            <Text style={{ fontSize: 14, color: colors.text }}>{formatPeso(f.amount)}</Text>
           </View>
           {editable && (
             <ConfirmButton
@@ -133,9 +147,9 @@ export default function BookingDetail() {
         </View>
       ))}
 
-      <View style={{ borderTopWidth: 1, borderColor: '#9ca3af', paddingTop: 8, gap: 4 }}>
-        <Text style={{ fontSize: 18 }}>Fees total: {formatPeso(feesTotal)}</Text>
-        <Text style={{ fontSize: 20, fontWeight: 'bold' }}>
+      <View style={{ borderTopWidth: 1, borderColor: colors.border, paddingTop: 8, gap: 4 }}>
+        <Text style={body}>Fees total: {formatPeso(feesTotal)}</Text>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: colors.text }}>
           Total customer payment: {formatPeso(calc.totalCustomerPayment)}
         </Text>
       </View>
@@ -143,18 +157,16 @@ export default function BookingDetail() {
 
       <Collapsible title="Booking earnings" summary={formatPeso(calc.earnings)}>
       <View style={{ gap: 4 }}>
-        <Row label="Total customer payment" value={formatPeso(calc.totalCustomerPayment)} />
-        <Row label="Fees we paid up front" value={`- ${formatPeso(calc.fees)}`} />
-        <Row
+        <SummaryRow label="Total customer payment" value={formatPeso(calc.totalCustomerPayment)} />
+        <SummaryRow label="Fees we paid up front" value={`- ${formatPeso(calc.fees)}`} />
+        <SummaryRow
           label={`Commission (${Math.round(booking.commission_rate * 10000) / 100}% of posted)`}
           value={`- ${formatPeso(calc.commission)}`}
         />
-        <Row label="Tip (included above)" value={formatPeso(calc.tip)} />
-        <Row label="Booking earnings (before fuel)" value={formatPeso(calc.earnings)} bold />
+        <SummaryRow label="Tip (included above)" value={formatPeso(calc.tip)} />
+        <SummaryRow label="Booking earnings (before fuel)" value={formatPeso(calc.earnings)} bold />
       </View>
       </Collapsible>
-
-      <TripSection booking={booking} editable={editable} onSaved={load} />
 
       {editable && (
         <>
@@ -168,10 +180,10 @@ export default function BookingDetail() {
                   paddingVertical: 8,
                   paddingHorizontal: 14,
                   borderRadius: 20,
-                  backgroundColor: category === c ? '#1d4ed8' : '#e5e7eb',
+                  backgroundColor: category === c ? '#2563EB' : colors.surface,
                 }}
               >
-                <Text style={{ color: category === c ? 'white' : 'black', fontSize: 16 }}>{c}</Text>
+                <Text style={{ color: category === c ? colors.white : colors.textSecondary, fontSize: 16 }}>{c}</Text>
               </Pressable>
             ))}
           </View>
@@ -179,6 +191,7 @@ export default function BookingDetail() {
             value={amount}
             onChangeText={setAmount}
             keyboardType="decimal-pad"
+            placeholderTextColor={colors.textSecondary}
             placeholder="Amount (₱)"
             style={inputStyle}
           />
@@ -186,16 +199,25 @@ export default function BookingDetail() {
             value={description}
             onChangeText={setDescription}
             placeholder="Description (optional)"
+            placeholderTextColor={colors.textSecondary}
             style={inputStyle}
           />
           <AppButton label="Add Fee" onPress={handleAddFee} />
           </Collapsible>
+        </>
+      )}
 
+      <TripSection booking={booking} editable={editable} onSaved={load} />
+
+      {editable && (
+        <>
           <View style={{ marginTop: 24, gap: 8 }}>
             <AppButton
               label="Edit Booking"
+              variant="secondary"
               onPress={() => router.push({ pathname: '/add-booking', params: { id: booking.id } })}
             />
+            
             <ConfirmButton
               label="Delete this booking"
               confirmText={`Delete booking #${booking.id} and its ${fees.length} fee(s)?`}
@@ -205,17 +227,7 @@ export default function BookingDetail() {
         </>
       )}
 
-      {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
+      {error !== '' && <Text style={{ color: colors.danger, fontSize: 16 }}>{error}</Text>}
     </ScrollView>
-  );
-}
-
-function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
-  const weight = bold ? 'bold' : 'normal';
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Text style={{ fontSize: 16, fontWeight: weight, flex: 1 }}>{label}</Text>
-      <Text style={{ fontSize: 16, fontWeight: weight }}>{value}</Text>
-    </View>
   );
 }

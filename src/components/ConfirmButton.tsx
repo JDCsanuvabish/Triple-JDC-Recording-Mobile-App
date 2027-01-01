@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
+import { Text } from '@/components/Themed';
+import { colors } from '@/theme/colors';
 
 type Props = { label: string; confirmText: string; onConfirm: () => void; yesLabel?: string };
 export default function ConfirmButton({ label, confirmText, onConfirm, yesLabel = 'Yes, delete' }: Props) {
@@ -8,18 +10,18 @@ export default function ConfirmButton({ label, confirmText, onConfirm, yesLabel 
   if (!asking) {
     return (
       <Pressable onPress={() => setAsking(true)} style={{ paddingVertical: 8 }}>
-        <Text style={{ color: '#dc2626', fontSize: 16 }}>{label}</Text>
+        <Text style={{ color: colors.danger, fontSize: 16 }}>{label}</Text>
       </Pressable>
     );
   }
 
   return (
-    <View style={{ gap: 8, padding: 12, borderRadius: 8, backgroundColor: '#fef2f2' }}>
+    <View style={{ gap: 8, padding: 12, borderRadius: 8, backgroundColor: '#3B1219' }}>
       <Text style={{ fontSize: 16 }}>{confirmText}</Text>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Pressable
           onPress={() => setAsking(false)}
-          style={{ flex: 1, padding: 10, borderRadius: 8, alignItems: 'center', backgroundColor: '#e5e7eb' }}
+          style={{ flex: 1, padding: 10, borderRadius: 8, alignItems: 'center', backgroundColor: colors.border }}
         >
           <Text style={{ fontSize: 16 }}>Cancel</Text>
         </Pressable>
@@ -28,9 +30,9 @@ export default function ConfirmButton({ label, confirmText, onConfirm, yesLabel 
             setAsking(false);
             onConfirm();
           }}
-          style={{ flex: 1, padding: 10, borderRadius: 8, alignItems: 'center', backgroundColor: '#dc2626' }}
+          style={{ flex: 1, padding: 10, borderRadius: 8, alignItems: 'center', backgroundColor: colors.danger }}
         >
-          <Text style={{ fontSize: 16, color: 'white' }}>{yesLabel}</Text>
+          <Text style={{ fontSize: 16, color: colors.white }}>{yesLabel}</Text>
         </Pressable>
       </View>
     </View>

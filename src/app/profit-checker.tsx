@@ -1,141 +1,99 @@
-import { useEffect, useState } from 'react';
-import { ScrollView, Text, TextInput, Pressable, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { View, FlatList, Pressable } from 'react-native';
+import { Text } from '@/components/Themed';
+import { colors } from '@/theme/colors';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import SummaryRow from '@/components/SummaryRow';
-import { getSettings } from '@/db/settings';
+import AppButton from '@/components/AppButton';
+import ConfirmButton from '@/components/ConfirmButton';
 import { getOpenDay } from '@/db/workingDays';
-import { checkTrip } from '@/logic/profitability';
+import { deleteExpense, getExpensesForDay, getExpenseTotals } from '@/db/expenses';
 import { formatPeso } from '@/logic/money';
+import { GAS_RECEIPT_CATEGORY } from '@/logic/categories';
+import { Expense, WorkingDay } from '@/types';
 
-const inputStyle = { borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 18 };
-
-const VERDICTS = {
-  WORTH_IT: { text: 'Worth accepting', color: '#15803d' },
-  THIN: { text: 'Profitable, but below your target', color: '#b45309' },
-  LOSS: { text: 'Not worth it: you would not make money', color: '#dc2626' },
-};
-
-function Field(props: { label: string; value: string; onChange: (t: string) => void; numeric?: boolean }) {
-  return (
-    <View style={{ gap: 6 }}>
-      <Text style={{ fontSize: 16 }}>{props.label}</Text>
-      <TextInput
-        value={props.value}
-        onChangeText={props.onChange}
-        keyboardType={props.numeric ? 'decimal-pad' : 'default'}
-        style={inputStyle}
-      />
-    </View>
-  );
-}
-
-// Blank or invalid text gives NaN.
-const toNumber = (t: string) => (t.trim() === '' ? NaN : Number(t.replace(/,/g, '')));
-
-export default function ProfitChecker() {
+export default function Expenses() {
   const db = useSQLiteContext();
-  const [source, setSource] = useState<'LALAMOVE' | 'DIRECT'>('LALAMOVE');
-  const [form, setForm] = useState({
-    payment: '', commission: '20', toPickupKm: '0',
-    tripKm: '', returnKm: '', otherCosts: '0', kmPerLiter: '', price: '', minimum: '0',
-  });
-  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const router = useRouter();
+  const [day, setDay] = useState<WorkingDay | null>(null);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [totals, setTotals] = useState({ counted: 0, recordOnly: 0 });
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    async function load() {
-      const settings = await getSettings(db);
-      const day = await getOpenDay(db);
-      setForm((f) => ({
-        ...f,
-        commission: String(Math.round(settings.commission_rate * 10000) / 100),
-        kmPerLiter: settings.fuel_efficiency_km_per_l ? String(settings.fuel_efficiency_km_per_l) : '',
-        price: day?.fuel_price_per_liter || settings.fuel_price_per_liter
-          ? (((day?.fuel_price_per_liter || settings.fuel_price_per_liter) as number) / 100).toFixed(2)
-          : '',
-      }));
+  const load = useCallback(async () => {
+    const openDay = await getOpenDay(db);
+    setDay(openDay);
+    if (openDay) {
+      setExpenses(await getExpensesForDay(db, openDay.id));
+      setTotals(await getExpenseTotals(db, openDay.id));
+    } else {
+      setExpenses([]);
+      setTotals({ counted: 0, recordOnly: 0 });
     }
-    load();
   }, [db]);
 
-  const n = {
-    payment: toNumber(form.payment),
-    commission: source === 'LALAMOVE' ? toNumber(form.commission) : 0,
-    toPickupKm: toNumber(form.toPickupKm),
-    tripKm: toNumber(form.tripKm),
-    returnKm: toNumber(form.returnKm),
-    otherCosts: toNumber(form.otherCosts),
-    kmPerLiter: toNumber(form.kmPerLiter),
-    price: toNumber(form.price),
-    minimum: toNumber(form.minimum),
-  };
-  const ready =
-    Object.values(n).every((v) => Number.isFinite(v) && v >= 0) &&
-    n.payment > 0 && n.tripKm > 0 && n.kmPerLiter > 0 && n.price > 0 && n.commission <= 100;
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
-  const result = ready
-    ? checkTrip({
-        payment: Math.round(n.payment * 100),
-        commissionRate: n.commission / 100,
-        otherCosts: Math.round(n.otherCosts * 100),
-        toPickupKm: n.toPickupKm,
-        tripKm: n.tripKm,
-        returnKm: n.returnKm,
-        kmPerLiter: n.kmPerLiter,
-        pricePerLiter: Math.round(n.price * 100),
-        minimumProfit: Math.round(n.minimum * 100),
-      })
-    : null;
+  async function handleDelete(id: number) {
+    try {
+      await deleteExpense(db, id);
+      setError('');
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not delete the expense.');
+    }
+  }
+
+  if (!day) {
+    return (
+      <View style={{ flex: 1, padding: 24, backgroundColor: colors.background }}>
+        <Text style={{ fontSize: 18 }}>Start a working day from the Dashboard to add expenses.</Text>
+      </View>
+    );
+  }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: 'white' }}
-      contentContainerStyle={{ padding: 24, gap: 12 }}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        {(['LALAMOVE', 'DIRECT'] as const).map((s) => (
-          <Pressable
-            key={s}
-            onPress={() => setSource(s)}
-            style={{ flex: 1, padding: 12, borderRadius: 8, alignItems: 'center', backgroundColor: source === s ? '#1d4ed8' : '#e5e7eb' }}
-          >
-            <Text style={{ color: source === s ? 'white' : 'black', fontSize: 16 }}>
-              {s === 'LALAMOVE' ? 'Lalamove' : 'Direct'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <Field label="Payment (₱)" value={form.payment} onChange={set('payment')} numeric />
-      {source === 'LALAMOVE' && (
-        <Field label="Commission (%)" value={form.commission} onChange={set('commission')} numeric />
-      )}
-      <Field label="Distance to pickup (km)" value={form.toPickupKm} onChange={set('toPickupKm')} numeric />
-      <Field label="Pickup to drop-off (km)" value={form.tripKm} onChange={set('tripKm')} numeric />
-      <Field label="Drop-off to return destination (km)" value={form.returnKm} onChange={set('returnKm')} numeric />
-      <Field label="Tolls, parking and other costs (₱)" value={form.otherCosts} onChange={set('otherCosts')} numeric />
-      <Field label="Gas price (₱ per liter)" value={form.price} onChange={set('price')} numeric />
-      <Field label="Fuel efficiency (km per liter)" value={form.kmPerLiter} onChange={set('kmPerLiter')} numeric />
-      <Field label="Minimum profit you want (₱)" value={form.minimum} onChange={set('minimum')} numeric />
-
-      {result ? (
-        <View style={{ marginTop: 12, gap: 8 }}>
-          <Text style={{ fontSize: 22, fontWeight: 'bold', color: VERDICTS[result.verdict].color }}>
-            {VERDICTS[result.verdict].text}
-          </Text>
-          <SummaryRow label="Total distance" value={`${Math.round(result.totalKm * 10) / 10} km`} />
-          <SummaryRow label="Commission" value={`- ${formatPeso(result.commission)}`} />
-          <SummaryRow label="Estimated fuel, including return" value={`- ${formatPeso(result.fuelCost)}`} />
-          <SummaryRow label="Other costs" value={`- ${formatPeso(Math.round(n.otherCosts * 100))}`} />
-          <SummaryRow label="Estimated profit" value={formatPeso(result.profit)} bold />
-          {result.minimumPayment !== null && (
-            <SummaryRow label="Lowest payment to accept" value={formatPeso(result.minimumPayment)} />
-          )}
-        </View>
-      ) : (
-        <Text style={{ fontSize: 16, color: '#6b7280' }}>
-          Fill in the payment, distances, gas price and fuel efficiency to see the result. Use 0 where there is none.
+    <View style={{ flex: 1, padding: 24, gap: 16, backgroundColor: colors.background }}>
+      <AppButton label="Add Expense" onPress={() => router.push('/add-expense')} />
+      <View style={{ gap: 4 }}>
+        <Text style={{ fontSize: 18, fontWeight: 'bold' }}>Expenses counted: {formatPeso(totals.counted)}</Text>
+        <Text style={{ fontSize: 16, color: colors.textSecondary }}>
+          Gas receipts (record only): {formatPeso(totals.recordOnly)}
         </Text>
-      )}
-    </ScrollView>
+      </View>
+      {error !== '' && <Text style={{ color: colors.danger, fontSize: 16 }}>{error}</Text>}
+      <FlatList
+        data={expenses}
+        keyExtractor={(e) => String(e.id)}
+        ListEmptyComponent={<Text style={{ fontSize: 16 }}>No expenses yet today.</Text>}
+        renderItem={({ item }) => (
+          <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border, gap: 4 }}>
+            <Text style={{ fontSize: 18, fontWeight: 'bold' }}>
+              #{item.id} · {item.category} · {formatPeso(item.amount)}
+            </Text>
+            {item.description ? <Text style={{ fontSize: 16 }}>{item.description}</Text> : null}
+            {item.category === GAS_RECEIPT_CATEGORY && (
+              <Text style={{ fontSize: 14, color: colors.warning }}>Not deducted</Text>
+            )}
+            <View style={{ flexDirection: 'row', gap: 24, alignItems: 'center' }}>
+              <Pressable
+                onPress={() => router.push({ pathname: '/add-expense', params: { id: item.id } })}
+              >
+                <Text style={{ color: colors.primary, fontSize: 16 }}>Edit</Text>
+              </Pressable>
+            </View>
+            <ConfirmButton
+              label="Delete"
+              confirmText={`Delete ${item.category} (${formatPeso(item.amount)})?`}
+              onConfirm={() => handleDelete(item.id)}
+            />
+          </View>
+        )}
+      />
+    </View>
   );
 }

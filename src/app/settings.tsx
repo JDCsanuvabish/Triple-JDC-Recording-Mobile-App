@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, Text, TextInput } from 'react-native';
+import { ScrollView } from 'react-native';
+import { Text, TextInput } from '@/components/Themed';
+import { colors } from '@/theme/colors';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
@@ -55,7 +57,7 @@ export default function Settings() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: 'white' }} contentContainerStyle={{ padding: 24, gap: 16 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ padding: 24, gap: 16 }} keyboardShouldPersistTaps="handled">
       <Text style={{ fontSize: 18 }}>Default Lalamove commission (%)</Text>
       <TextInput value={rate} onChangeText={setRate} keyboardType="decimal-pad" style={{ borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 }} />
       <Text style={{ fontSize: 18 }}>Default fuel price (₱ per liter)</Text>
@@ -68,8 +70,8 @@ export default function Settings() {
         placeholder="e.g. 8.5"
         style={{ borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 }}
       />
-      {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
-      {message !== '' && <Text style={{ color: '#15803d', fontSize: 16 }}>{message}</Text>}
+      {error !== '' && <Text style={{ color: colors.danger, fontSize: 16 }}>{error}</Text>}
+      {message !== '' && <Text style={{ color: colors.success, fontSize: 16 }}>{message}</Text>}
       <AppButton label="Save" onPress={handleSave} />
       <BackupSection />
     </ScrollView>

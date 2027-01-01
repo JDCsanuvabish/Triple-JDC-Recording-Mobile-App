@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { View, Text, TextInput } from 'react-native';
+import { View } from 'react-native';
+import { Text, TextInput } from '@/components/Themed';
+import { colors } from '@/theme/colors';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
@@ -42,7 +44,7 @@ export default function StartDay() {
   }
 
   return (
-    <View style={{ flex: 1, padding: 24, gap: 16, backgroundColor: 'white' }}>
+    <View style={{ flex: 1, padding: 24, gap: 16, backgroundColor: colors.background }}>
       <Text style={{ fontSize: 18 }}>Starting odometer (km)</Text>
       <TextInput
         value={odometer}
@@ -59,7 +61,7 @@ export default function StartDay() {
         placeholder="e.g. 65.50"
         style={inputStyle}
       />
-      {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
+      {error !== '' && <Text style={{ color: colors.danger, fontSize: 16 }}>{error}</Text>}
       <AppButton label="Start Working Day" onPress={handleStart} />
     </View>
   );

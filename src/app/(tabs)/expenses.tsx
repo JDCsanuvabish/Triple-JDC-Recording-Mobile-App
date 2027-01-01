@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
-import { View, Text, FlatList, Pressable } from 'react-native';
+import { View, FlatList, Pressable } from 'react-native';
+import { Text } from '@/components/Themed';
+import { colors } from '@/theme/colors';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
@@ -48,40 +50,40 @@ export default function Expenses() {
 
   if (!day) {
     return (
-      <View style={{ flex: 1, padding: 24, backgroundColor: 'white' }}>
+      <View style={{ flex: 1, padding: 24, backgroundColor: colors.background }}>
         <Text style={{ fontSize: 18 }}>Start a working day from the Dashboard to add expenses.</Text>
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1, padding: 24, gap: 16, backgroundColor: 'white' }}>
+    <View style={{ flex: 1, padding: 24, gap: 16, backgroundColor: colors.background }}>
       <AppButton label="Add Expense" onPress={() => router.push('/add-expense')} />
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: 18, fontWeight: 'bold' }}>Expenses counted: {formatPeso(totals.counted)}</Text>
-        <Text style={{ fontSize: 16, color: '#6b7280' }}>
+        <Text style={{ fontSize: 16, color: colors.textSecondary }}>
           Gas receipts (record only): {formatPeso(totals.recordOnly)}
         </Text>
       </View>
-      {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
+      {error !== '' && <Text style={{ color: colors.danger, fontSize: 16 }}>{error}</Text>}
       <FlatList
         data={expenses}
         keyExtractor={(e) => String(e.id)}
         ListEmptyComponent={<Text style={{ fontSize: 16 }}>No expenses yet today.</Text>}
         renderItem={({ item }) => (
-          <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: '#e5e7eb', gap: 4 }}>
+          <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border, gap: 4 }}>
             <Text style={{ fontSize: 18, fontWeight: 'bold' }}>
               #{item.id} · {item.category} · {formatPeso(item.amount)}
             </Text>
             {item.description ? <Text style={{ fontSize: 16 }}>{item.description}</Text> : null}
             {item.category === GAS_RECEIPT_CATEGORY && (
-              <Text style={{ fontSize: 14, color: '#92400e' }}>Not deducted</Text>
+              <Text style={{ fontSize: 14, color: colors.warning }}>Not deducted</Text>
             )}
             <View style={{ flexDirection: 'row', gap: 24, alignItems: 'center' }}>
               <Pressable
                 onPress={() => router.push({ pathname: '/add-expense', params: { id: item.id } })}
               >
-                <Text style={{ color: '#1d4ed8', fontSize: 16 }}>Edit</Text>
+                <Text style={{ color: colors.primary, fontSize: 16 }}>Edit</Text>
               </Pressable>
             </View>
             <ConfirmButton

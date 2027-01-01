@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
+import AppInput from '@/components/AppInput';
 import Collapsible from '@/components/Collapsible';
-import SummaryRow from '@/components/SummaryRow';
+import SummaryRow from '@/components/DetailRow';
 import { completeBooking } from '@/db/bookings';
 import { getSettings } from '@/db/settings';
 import { getDayById } from '@/db/workingDays';
 import { bookingFuelUsed, bookingNet, calculateTripFuel, percentText } from '@/logic/calculations';
 import { formatPeso, pesosToCentavos } from '@/logic/money';
+import { colors } from '@/theme/colors';
 import { Booking } from '@/types';
 
-const inputStyle = { borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 18 };
-const heading = { fontSize: 20, fontWeight: 'bold' as const, marginTop: 16 };
+const label = { fontSize: 14, color: colors.textSecondary };
+const heading = { fontSize: 16, fontWeight: '600' as const, color: colors.text, marginTop: 24 };
 
 type Props = { booking: Booking; editable: boolean; onSaved: () => void };
 
@@ -95,7 +97,7 @@ export default function TripSection({ booking: b, editable, onSaved }: Props) {
 
       <Collapsible title="Profitability" summary={net === null ? 'Pending' : formatPeso(net)}>
       {net === null ? (
-        <Text style={{ fontSize: 16 }}>Available once the ending odometer is entered.</Text>
+        <Text style={label}>Available once the ending odometer is entered.</Text>
       ) : (
         <>
           <SummaryRow label="Booking amount" value={formatPeso(b.posted_payment)} />
@@ -110,17 +112,16 @@ export default function TripSection({ booking: b, editable, onSaved }: Props) {
       {editable && b.start_odometer !== null && (
         <View style={{ gap: 8 }}>
           <Text style={heading}>{done ? 'Update trip' : 'Complete trip'}</Text>
-          <Text>Ending odometer (km)</Text>
-          <TextInput value={end} onChangeText={setEnd} keyboardType="decimal-pad" style={inputStyle} />
-          <Text>Fuel efficiency (km per liter)</Text>
-          <TextInput value={efficiency} onChangeText={setEfficiency} keyboardType="decimal-pad" style={inputStyle} />
-          <Text>Fuel price (₱ per liter)</Text>
-          <TextInput value={price} onChangeText={setPrice} keyboardType="decimal-pad" style={inputStyle} />
-          <Text>Actual fuel expense (₱, optional)</Text>
-          <TextInput value={actual} onChangeText={setActual} keyboardType="decimal-pad" style={inputStyle} />
-          <Text>Tip from customer (₱, optional)</Text>
-          <TextInput value={tip} onChangeText={setTip} keyboardType="decimal-pad" style={inputStyle} />
-          {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
+          <AppInput label="Ending odometer (km)" value={end} onChangeText={setEnd} keyboardType="decimal-pad" />
+          {end.trim() !== '' && (
+            <>
+              <AppInput label="Fuel efficiency (km per liter)" value={efficiency} onChangeText={setEfficiency} keyboardType="decimal-pad" />
+              <AppInput label="Fuel price (₱ per liter)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
+              <AppInput label="Actual fuel expense (₱, optional)" value={actual} onChangeText={setActual} keyboardType="decimal-pad" />
+              <AppInput label="Tip from customer (₱, optional)" value={tip} onChangeText={setTip} keyboardType="decimal-pad" />
+            </>
+          )}
+          {error !== '' && <Text style={{ color: colors.danger, fontSize: 16 }}>{error}</Text>}
           <AppButton label={done ? 'Save trip changes' : 'Complete trip'} onPress={handleComplete} />
         </View>
       )}

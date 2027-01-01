@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, TextInput, Pressable, View } from 'react-native';
+import { ScrollView, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/Themed';
+import { colors } from '@/theme/colors';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
@@ -56,7 +58,7 @@ export default function AddExpense() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: 'white' }}
+      style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ padding: 24, gap: 12 }}
       keyboardShouldPersistTaps="handled"
     >
@@ -72,20 +74,20 @@ export default function AddExpense() {
               paddingVertical: 8,
               paddingHorizontal: 14,
               borderRadius: 20,
-              backgroundColor: category === c ? '#1d4ed8' : '#e5e7eb',
+              backgroundColor: category === c ? '#1d4ed8' : colors.border,
             }}
           >
-            <Text style={{ color: category === c ? 'white' : 'black', fontSize: 16 }}>{c}</Text>
+            <Text style={{ color: category === c ? colors.white : colors.text, fontSize: 16 }}>{c}</Text>
           </Pressable>
         ))}
       </View>
 
       {category === GAS_RECEIPT_CATEGORY && (
-        <Text style={{ fontSize: 14, color: '#92400e' }}>
+        <Text style={{ fontSize: 14, color: colors.warning }}>
           Gas receipts are for your records only. They are not deducted from earnings.
         </Text>
       )}
-      <Text style={{ fontSize: 14, color: '#6b7280' }}>
+      <Text style={{ fontSize: 14, color: colors.textSecondary }}>
         Tolls and fees that belong to a booking go on that booking, not here.
       </Text>
 
@@ -95,7 +97,7 @@ export default function AddExpense() {
       <Text style={{ fontSize: 18 }}>Description (optional)</Text>
       <TextInput value={description} onChangeText={setDescription} style={inputStyle} />
 
-      {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
+      {error !== '' && <Text style={{ color: colors.danger, fontSize: 16 }}>{error}</Text>}
       <AppButton label={isEditing ? 'Save Changes' : 'Save Expense'} onPress={handleSave} />
     </ScrollView>
   );

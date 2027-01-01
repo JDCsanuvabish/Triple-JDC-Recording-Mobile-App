@@ -1,7 +1,9 @@
 import { ComponentRef, useCallback, useRef, useState } from 'react';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
-import { ScrollView, View, Text, TextInput } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Text, TextInput } from '@/components/Themed';
+import { colors } from '@/theme/colors';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import AppButton from '@/components/AppButton';
@@ -54,7 +56,7 @@ export default function Settlement() {
 
   if (!day) {
     return (
-      <View style={{ flex: 1, padding: 24, backgroundColor: 'white' }}>
+      <View style={{ flex: 1, padding: 24, backgroundColor: colors.background }}>
         <Text style={{ fontSize: 18 }}>There is no working day to settle. Start one from the Dashboard.</Text>
       </View>
     );
@@ -92,18 +94,18 @@ export default function Settlement() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: 'white' }}
+      style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ paddingBottom: 24 }}
       keyboardShouldPersistTaps="handled"
     >
       {/* Everything inside this View appears in the PNG. */}
-      <View ref={reportRef} collapsable={false} style={{ padding: 24, gap: 8, backgroundColor: 'white' }}>
+      <View ref={reportRef} collapsable={false} style={{ padding: 24, gap: 8, backgroundColor: colors.background }}>
       <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
         {isFinalized ? 'Finalized settlement' : 'Daily settlement'} · {day.work_date}
       </Text>
 
       {missingFuelInfo && (
-        <Text style={{ color: '#dc2626', fontSize: 16 }}>
+        <Text style={{ color: colors.danger, fontSize: 16 }}>
           This day has no fuel price or efficiency saved, so fuel cannot be calculated.
         </Text>
       )}
@@ -126,7 +128,7 @@ export default function Settlement() {
             style={{ borderWidth: 1, borderColor: '#9ca3af', borderRadius: 8, padding: 12, fontSize: 20 }}
           />
           {finalOdo.trim() !== '' && !odoValid && (
-            <Text style={{ color: '#dc2626', fontSize: 16 }}>
+            <Text style={{ color: colors.danger, fontSize: 16 }}>
               Enter a number that is not lower than the starting odometer ({day.start_odometer}).
             </Text>
           )}
@@ -196,12 +198,12 @@ export default function Settlement() {
         ))}
       {isFinalized && s && <AppButton label="Save as PNG" onPress={handleSaveImage} />}
 
-      {error !== '' && <Text style={{ color: '#dc2626', fontSize: 16 }}>{error}</Text>}
+      {error !== '' && <Text style={{ color: colors.danger, fontSize: 16 }}>{error}</Text>}
 
       {!isFinalized && (
         <View style={{ marginTop: 24, gap: 8 }}>
           {s && s.incompleteCount > 0 && (
-            <Text style={{ color: '#dc2626', fontSize: 16 }}>
+            <Text style={{ color: colors.danger, fontSize: 16 }}>
               {s.incompleteCount} booking(s) still need an ending odometer before you can finalize.
             </Text>
           )}

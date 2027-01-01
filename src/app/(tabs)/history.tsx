@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, View, Text, Pressable } from 'react-native';
+import { ScrollView, View, Pressable } from 'react-native';
+import { Text } from '@/components/Themed';
+import { colors } from '@/theme/colors';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import SummaryRow from '@/components/SummaryRow';
@@ -22,7 +24,7 @@ const card = {
   padding: 16,
   borderRadius: 12,
   borderWidth: 1,
-  borderColor: '#e5e7eb',
+  borderColor: colors.border,
   gap: 6,
 };
 
@@ -47,7 +49,7 @@ export default function History() {
   const periods = mode === 'day' ? [] : groupSummaries(summaries, mode);
 
   return (
-    <ScrollView style={{ backgroundColor: 'white' }} contentContainerStyle={{ padding: 24, gap: 12 }}>
+    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ padding: 24, gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {MODES.map((m) => (
           <Pressable
@@ -58,18 +60,18 @@ export default function History() {
               padding: 10,
               borderRadius: 8,
               alignItems: 'center',
-              backgroundColor: mode === m.key ? '#1d4ed8' : '#e5e7eb',
+              backgroundColor: mode === m.key ? '#1d4ed8' : colors.border,
             }}
           >
-            <Text style={{ color: mode === m.key ? 'white' : 'black', fontSize: 16 }}>{m.label}</Text>
+            <Text style={{ color: mode === m.key ? colors.white : colors.text, fontSize: 16 }}>{m.label}</Text>
           </Pressable>
         ))}
       </View>
 
-      <Text style={{ fontSize: 14, color: '#6b7280' }}>Only finalized working days are included.</Text>
+      <Text style={{ fontSize: 14, color: colors.textSecondary }}>Only finalized working days are included.</Text>
       {summaries.length === 0 && <Text style={{ fontSize: 16 }}>No finalized days yet.</Text>}
       {mode !== 'day' && skipped > 0 && (
-        <Text style={{ fontSize: 14, color: '#dc2626' }}>
+        <Text style={{ fontSize: 14, color: colors.danger }}>
           {skipped} day(s) were left out because they have no fuel price saved.
         </Text>
       )}
@@ -91,7 +93,7 @@ export default function History() {
                 <SummaryRow label="Final net earnings" value={formatPeso(s.finalNet)} bold />
               </>
             ) : (
-              <Text style={{ fontSize: 16, color: '#dc2626' }}>Cannot calculate (no fuel price saved)</Text>
+              <Text style={{ fontSize: 16, color: colors.danger }}>Cannot calculate (no fuel price saved)</Text>
             )}
           </Pressable>
           <ConfirmButton
